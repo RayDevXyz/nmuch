@@ -46,6 +46,26 @@ export interface Sheet {
   status: string[]
   /** Who they are, in the player's words (from the table site, say). */
   backstory?: string
+  /** Their picture: a small square image (a data URL). */
+  portrait?: string
+  /** Feats taken (at an Ability Score Improvement, say). */
+  feats?: { name: string; source: string }[]
+  /** What each level up changed, newest last, so the last one can be undone. */
+  levels?: LevelStep[]
+}
+
+/** One level up, as it was chosen. */
+export interface LevelStep {
+  /** The level reached. */
+  level: number
+  /** Hit points gained (Con included), and how: the average or a roll. */
+  hp: number
+  how: 'average' | 'roll'
+  /** Ability scores raised. */
+  asi?: Partial<Record<Ability, number>>
+  feat?: { name: string; source: string }
+  /** The subclass chosen at this level. */
+  subclass?: string
 }
 
 export type Progression = 'full' | '1/2' | '1/3' | 'pact' | 'artificer'
@@ -199,6 +219,56 @@ export function buildSheet(opts: {
   s.hp = { current: hp, max: hp, temp: 0 }
   s.ac = 10 + mod(s.abilities.dex)
   return s
+}
+
+/** Hit points a level brings: the die's average (rounded up) or a roll, plus Con, at least 1. */
+export const averageHp = (hitDie: number) => Math.floor(hitDie / 2) + 1
+
+/**
+ * A level up as chosen in the level-up window: hit points, ability scores or a feat, a subclass.
+ * A higher Constitution modifier raises hit points for every level, as the rules say.
+ */
+export function applyLevelUp(s: Sheet, step: LevelStep): Sheet {
+  if (s.level >= 20) return s
+  const level = s.level + 1
+  const abilities = { ...s.abilities }
+  for (const [a, n] of Object.entries(step.asi ?? {}) as [Ability, number][]) abilities[a] = Math.min(20, abilities[a] + n)
+  const conGain = (mod(abilities.con) - mod(s.abilities.con)) * level
+  const gain = step.hp + conGain
+  return {
+    ...s,
+    level,
+    abilities,
+    xp: Math.max(s.xp, XP_FOR_LEVEL[level - 1]),
+    classLabel: s.class ? `${s.class} ${level}` : s.classLabel,
+    subclass: step.subclass ?? s.subclass,
+    feats: step.feat ? [...(s.feats ?? []), step.feat] : s.feats,
+    hp: { ...s.hp, max: s.hp.max + gain, current: s.hp.current + gain },
+    levels: [...(s.levels ?? []), { ...step, level }],
+  }
+}
+
+/** Undo the last level up (as far as it was recorded). */
+export function undoLevelUp(s: Sheet): Sheet {
+  const step = s.levels?.[s.levels.length - 1]
+  if (!step || step.level !== s.level || s.level <= 1) return s
+  const abilities = { ...s.abilities }
+  for (const [a, n] of Object.entries(step.asi ?? {}) as [Ability, number][]) abilities[a] = abilities[a] - n
+  const conLoss = (mod(s.abilities.con) - mod(abilities.con)) * s.level
+  const loss = step.hp + conLoss
+  const level = s.level - 1
+  const feats = step.feat ? (s.feats ?? []).filter((f, i, all) => !(f.name === step.feat!.name && f.source === step.feat!.source && i === all.map((x) => x.name).lastIndexOf(step.feat!.name))) : s.feats
+  return {
+    ...s,
+    level,
+    abilities,
+    classLabel: s.class ? `${s.class} ${level}` : s.classLabel,
+    subclass: step.subclass ? undefined : s.subclass,
+    feats,
+    hp: { ...s.hp, max: Math.max(1, s.hp.max - loss), current: Math.max(0, Math.min(s.hp.current - loss, s.hp.max - loss)) },
+    hitDiceUsed: Math.min(s.hitDiceUsed, level),
+    levels: s.levels!.slice(0, -1),
+  }
 }
 
 /** One level up: average hit points for the class die, everything else follows from the level. */

@@ -156,6 +156,7 @@ async function load(cat: Category): Promise<Raw[]> {
           ...c,
           features: (f.classFeature ?? []).filter((x: Raw) => x.className === c.name && x.classSource === c.source),
           subclasses: (f.subclass ?? []).filter((x: Raw) => x.className === c.name && x.classSource === c.source),
+          subclassFeatures: (f.subclassFeature ?? []).filter((x: Raw) => x.className === c.name && x.classSource === c.source),
         })),
       )
     }

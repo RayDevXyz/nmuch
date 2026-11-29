@@ -186,6 +186,25 @@ it.
 
 ![A character sheet](../images/dnd-5-sheet.png)
 
+- **Picture:** click the frame beside the name.
+  - **Upload a picture…** (or drop one on the frame). It's cropped to a square around the face and
+    kept small in the sheet.
+  - **Draw it with Gemini…** draws the character from the sheet (race, class, subclass,
+    background, backstory) and how you say they look. It needs a [Gemini](gemini.md) key whose
+    plan includes a model that draws.
+  - The picture shows on the players' sheet at the table, and becomes the character's token when
+    you place it on a battle map.
+- **Level up:** a window for the next level.
+  - **Hit points:** take the average, or roll (or type your own dice's roll). Constitution is
+    added.
+  - **Subclass:** chosen when the class gets it (a wizard's Arcane Tradition at 2, a fighter's
+    Archetype at 3), from your 5etools.
+  - **Ability Score Improvement:** at the levels the class gets one, +2 to one score, +1 to two,
+    or a feat from your 5etools. A higher Constitution raises the hit points of every level, as
+    the rules say.
+  - **What's new:** the class's and subclass's new features to read, and the new spell slots.
+  - **Undo** under the level takes the last level up back.
+  - Subclass features and feats are listed on the sheet's Features tab.
 - **Status:** HP, XP and hit-dice bars.
   - Type an amount, then **Damage**, **Heal** or **Temp** (temporary hit points absorb damage
     first).

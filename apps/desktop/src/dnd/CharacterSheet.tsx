@@ -1,14 +1,16 @@
-import { ArrowUpCircle, Heart, Minus, Moon, Plus, Shield, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
+import { ArrowUpCircle, Heart, Minus, Moon, Plus, Shield, Sparkles, Star, Sun, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { coreClient } from '../lib/storage'
-import { useApp } from '../state/store'
+import { toast, useApp } from '../state/store'
+import { LevelUpDialog } from './LevelUp'
+import { Portrait } from './Portrait'
 import { getSheet, saveSheet } from './api'
 import { openCompendium } from './Compendium'
 import { ABILITIES, ABILITY_NAME, entries, find, levelLabel, mod, signed, type Ability, type Entry, type Ref } from './fivee'
 import { Entries, OpenRef } from './render'
 import {
   initiative,
-  levelUp,
+  undoLevelUp,
   normalize,
   passivePerception,
   profBonus,
@@ -29,6 +31,7 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
   const name = useApp((s) => s.pages[pageId]?.title || 'Unnamed hero')
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [tab, setTab] = useState<'features' | 'spells' | 'inventory'>('features')
+  const [levelingUp, setLevelingUp] = useState(false)
   const dirty = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -65,6 +68,17 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
   useEffect(() => () => clearTimeout(timer.current), [])
 
   if (!sheet) return <div className="cs-loading">Unrolling the character sheet…</div>
+  const levelUpWindow = levelingUp && (
+    <LevelUpDialog
+      sheet={sheet}
+      onClose={() => setLevelingUp(false)}
+      onDone={(next) => {
+        setLevelingUp(false)
+        update(() => next)
+        toast(`${name} is now level ${next.level}`)
+      }}
+    />
+  )
   const s = sheet
   const pb = profBonus(s.level)
   const nextXp = XP_FOR_LEVEL[Math.min(19, s.level)]
@@ -81,16 +95,26 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
             <span className="cs-tag-level">{String(s.level).padStart(2, '0')}</span>
             <span className="cs-tag-label">{s.class ?? 'Adventurer'}</span>
             {editable && s.level < 20 && (
-              <button className="cs-levelup" title="Level up: average hit points, more slots" onClick={() => update(levelUp)}>
+              <button className="cs-levelup" title="Level up: hit points, new features, a subclass or an ability score improvement" onClick={() => setLevelingUp(true)}>
                 <ArrowUpCircle size={13} /> Level up
+              </button>
+            )}
+            {editable && s.levels?.[s.levels.length - 1]?.level === s.level && (
+              <button className="cs-levelundo" title={`Undo the level up to ${s.level}`} onClick={() => update(undoLevelUp)}>
+                <Undo2 size={11} /> Undo
               </button>
             )}
           </div>
           <div className="cs-main">
-            <div className="cs-name">{name}</div>
-            <div className="cs-sub">
-              {[s.race, s.class && `${s.class}${s.subclass ? ` (${s.subclass})` : ''}`, s.background, s.alignment].filter(Boolean).join(' · ') || 'Choose a race, class and background'}
-              {s.player && <span className="cs-player"> — played by {s.player}</span>}
+            <div className="cs-who">
+              <Portrait sheet={s} name={name} editable={editable} onChange={(portrait) => update((x) => ({ ...x, portrait }))} />
+              <div className="cs-who-text">
+                <div className="cs-name">{name}</div>
+                <div className="cs-sub">
+                  {[s.race, s.class && `${s.class}${s.subclass ? ` (${s.subclass})` : ''}`, s.background, s.alignment].filter(Boolean).join(' · ') || 'Choose a race, class and background'}
+                  {s.player && <span className="cs-player"> — played by {s.player}</span>}
+                </div>
+              </div>
             </div>
             <Bar icon={<Heart size={13} />} kind="hp" pct={hpPct} extra={tempPct} label={`${s.hp.current}${s.hp.temp ? ` + ${s.hp.temp}` : ''} / ${s.hp.max}`} />
             <Bar icon={<Sparkles size={13} />} kind="xp" pct={Math.min(100, (s.xp / nextXp) * 100)} label={`XP ${s.xp.toLocaleString()} / ${nextXp.toLocaleString()}`} />
@@ -213,6 +237,7 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
           </div>
         )}
       </div>
+      {levelUpWindow}
     </OpenRef.Provider>
   )
 }
@@ -344,6 +369,13 @@ function Features({ sheet: s }: { sheet: Sheet }) {
   const race = useEntryOf(s.race ? { cat: 'race', name: s.race, source: s.raceSource ?? '' } : null)
   const bg = useEntryOf(s.background ? { cat: 'background', name: s.background, source: s.backgroundSource ?? '' } : null)
   const features = ((cls?.raw.features ?? []) as { level: number; name: string; entries: unknown }[]).filter((f) => f.level <= s.level).sort((a, b) => a.level - b.level)
+  // The subclass's own features, and the feats taken (at an Ability Score Improvement, say).
+  const subRaw = ((cls?.raw.subclasses ?? []) as { name: string; shortName?: string; source?: string }[]).find((x) => x.name === s.subclass || x.shortName === s.subclass)
+  const subFeatures = subRaw
+    ? ((cls?.raw.subclassFeatures ?? []) as { level: number; name: string; entries: unknown; subclassShortName?: string; subclassSource?: string }[])
+        .filter((f) => f.level <= s.level && (f.subclassShortName === subRaw.shortName || f.subclassShortName === subRaw.name) && (!f.subclassSource || f.subclassSource === subRaw.source))
+        .sort((a, b) => a.level - b.level)
+    : []
   if (!s.class && !s.race && !s.background) return <p className="cs-empty">Features appear here once the character has a race, class and background from your 5etools.</p>
   return (
     <div className="cs-features">
@@ -356,6 +388,23 @@ function Features({ sheet: s }: { sheet: Sheet }) {
           <Entries entries={f.entries} depth={1} />
         </details>
       ))}
+      {subFeatures.length > 0 && <h4 className="cs-h">{s.subclass}</h4>}
+      {subFeatures.map((f, i) => (
+        <details key={`sub-${i}`} className="cs-feature" open={f.level === s.level}>
+          <summary>
+            <span className="fv-level">{f.level}</span> {f.name}
+          </summary>
+          <Entries entries={f.entries} depth={1} />
+        </details>
+      ))}
+      {(s.feats ?? []).length > 0 && (
+        <>
+          <h4 className="cs-h">Feats</h4>
+          {(s.feats ?? []).map((f, i) => (
+            <FeatLine key={`${f.name}-${i}`} name={f.name} source={f.source} />
+          ))}
+        </>
+      )}
       {race && (
         <>
           <h4 className="cs-h">{race.name} traits</h4>
@@ -373,6 +422,19 @@ function Features({ sheet: s }: { sheet: Sheet }) {
         </>
       )}
     </div>
+  )
+}
+
+/** A feat taken, its text from 5etools. */
+function FeatLine({ name, source }: { name: string; source: string }) {
+  const feat = useEntryOf({ cat: 'feat', name, source })
+  return (
+    <details className="cs-feature">
+      <summary>
+        <span className="fv-level">★</span> {name}
+      </summary>
+      {feat ? <Entries entries={feat.raw.entries} depth={1} /> : <p className="cs-empty">Not in your 5etools.</p>}
+    </details>
   )
 }
 

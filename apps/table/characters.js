@@ -137,9 +137,12 @@
     const skill = ([k, , a]) => mod(ab[a] ?? 10) + (s.skills?.[k] || 0) * prof
     const perception = 10 + skill(SKILLS.find((x) => x[0] === 'perception'))
     const hp = s.hp || {}
+    // The character's picture: only a plain image data URL (it goes into the page as is).
+    const portrait = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s.portrait || '') ? s.portrait : ''
     target.innerHTML = (
       `<div class="sheet">
-        <header class="sheet-head">
+        <header class="sheet-head ${portrait ? 'with-portrait' : ''}">
+          ${portrait ? `<img class="sheet-portrait" src="${portrait}" alt="">` : ''}
           <h2>${esc(c.name)}</h2>
           <p>${esc([s.race, s.classLabel || (s.class ? `${s.class} ${lvl}` : ''), s.background, s.alignment].filter(Boolean).join(' · '))}${c.player || s.player ? ` <span class="muted">— played by ${esc(c.player || s.player)}</span>` : ''}</p>
         </header>

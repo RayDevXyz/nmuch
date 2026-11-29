@@ -54,8 +54,8 @@ pub struct Model {
     pub description: String,
 }
 
-/// The models this key may use to write text (Google adds and retires them; this is the truth).
-pub fn models(key: &str) -> Result<Vec<Model>, String> {
+/// Every model the key may use, as Gemini lists them.
+fn all_models(key: &str) -> Result<Vec<Value>, String> {
     let url = format!("{}/v1beta/models?pageSize=1000", base());
     let resp = ureq::get(&url).set("x-goog-api-key", key).timeout(Duration::from_secs(30)).call().map_err(|e| match e {
         ureq::Error::Status(400 | 401 | 403, _) => "Gemini refused the API key: check it in Settings → Gemini.".to_string(),
@@ -63,8 +63,68 @@ pub fn models(key: &str) -> Result<Vec<Model>, String> {
         other => format!("Can't reach Gemini: {other}"),
     })?;
     let v: Value = serde_json::from_reader(resp.into_reader()).map_err(|e| format!("Gemini's model list could not be read: {e}"))?;
+    Ok(v["models"].as_array().cloned().unwrap_or_default())
+}
+
+/// The Gemini models this key may use to draw (they answer generateContent with a picture),
+/// newest stable first.
+pub fn image_models(key: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = all_models(key)?
+        .iter()
+        .filter(|m| m["supportedGenerationMethods"].as_array().is_some_and(|a| a.iter().any(|x| x == "generateContent")))
+        .map(|m| m["name"].as_str().unwrap_or("").trim_start_matches("models/").to_string())
+        .filter(|id| id.starts_with("gemini") && id.contains("image") && valid_model(id))
+        .collect();
+    out.sort_by(|a, b| a.contains("preview").cmp(&b.contains("preview")).then(version(b).total_cmp(&version(a))));
+    Ok(out)
+}
+
+/// Draw a picture with Gemini; returns it as a data URL.
+pub fn draw(key: &str, prompt: &str) -> Result<String, String> {
+    if prompt.trim().is_empty() || prompt.len() > 8000 {
+        return Err("Describe the picture (in fewer words).".into());
+    }
+    let model = image_models(key)?
+        .into_iter()
+        .next()
+        .ok_or("Your Gemini key has no model that draws pictures. Upload a picture instead.")?;
+    let body = json!({
+        "contents": [{ "role": "user", "parts": [{ "text": prompt }] }],
+        "generationConfig": { "responseModalities": ["TEXT", "IMAGE"] },
+    });
+    let url = format!("{}/v1beta/models/{model}:generateContent", base());
+    let resp = ureq::post(&url)
+        .set("x-goog-api-key", key)
+        .set("content-type", "application/json")
+        .timeout(Duration::from_secs(180))
+        .send_string(&body.to_string());
+    let value: Value = match resp {
+        Ok(r) => serde_json::from_reader(r.into_reader()).map_err(|e| format!("Gemini's answer could not be read: {e}"))?,
+        Err(ureq::Error::Status(429, _)) => return Err("Gemini says: too many pictures for now (your plan's limit). Try again later.".into()),
+        Err(ureq::Error::Status(code, r)) => {
+            let detail: Value = serde_json::from_reader(r.into_reader()).unwrap_or(Value::Null);
+            return Err(format!("Gemini answered {code}: {}", detail["error"]["message"].as_str().unwrap_or("no picture")));
+        }
+        Err(e) => return Err(format!("Can't reach Gemini: {e}")),
+    };
+    let parts = value["candidates"][0]["content"]["parts"].as_array().cloned().unwrap_or_default();
+    for p in &parts {
+        let inline = if p["inlineData"].is_object() { &p["inlineData"] } else { &p["inline_data"] };
+        let mime = inline["mimeType"].as_str().or_else(|| inline["mime_type"].as_str()).unwrap_or("");
+        if let (true, Some(data)) = (mime.starts_with("image/"), inline["data"].as_str()) {
+            return Ok(format!("data:{mime};base64,{data}"));
+        }
+    }
+    Err(match value["promptFeedback"]["blockReason"].as_str() {
+        Some(reason) => format!("Gemini wouldn't draw that ({reason})."),
+        None => "Gemini answered without a picture. Try describing it differently.".into(),
+    })
+}
+
+/// The models this key may use to write text (Google adds and retires them; this is the truth).
+pub fn models(key: &str) -> Result<Vec<Model>, String> {
     let mut out = vec![];
-    for m in v["models"].as_array().cloned().unwrap_or_default() {
+    for m in all_models(key)? {
         let id = m["name"].as_str().unwrap_or("").trim_start_matches("models/").to_string();
         let writes = m["supportedGenerationMethods"].as_array().is_some_and(|a| a.iter().any(|x| x == "generateContent"));
         let lower = id.to_ascii_lowercase();
@@ -162,7 +222,7 @@ pub fn generate(key: &str, model: &str, args: &Value) -> Result<String, String> 
 /// When the chosen model is gone (Google retires models), the newest one the key can use is
 /// picked, kept as the new choice, and the question asked again.
 pub fn dispatch_unlocked(core: &Arc<Mutex<Core>>, command: &str, args: &Value) -> Option<Result<Value, String>> {
-    if command != "geminiGenerate" && command != "geminiModels" {
+    if command != "geminiGenerate" && command != "geminiModels" && command != "geminiImage" {
         return None;
     }
     Some((|| {
@@ -172,6 +232,10 @@ pub fn dispatch_unlocked(core: &Arc<Mutex<Core>>, command: &str, args: &Value) -
             .gemini()
             .map_err(|e| e.to_string())?
             .ok_or("Add your Gemini API key first (Settings → Gemini).")?;
+        if command == "geminiImage" {
+            let prompt = args["prompt"].as_str().unwrap_or("");
+            return draw(&key, prompt).map(Value::String);
+        }
         if command == "geminiModels" {
             let list = models(&key)?;
             return Ok(json!({ "models": list, "best": best(&list), "current": model }));

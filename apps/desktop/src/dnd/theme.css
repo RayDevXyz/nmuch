@@ -214,6 +214,33 @@
 .cs { margin: 8px 0 22px; font-family: var(--dnd-body); color: var(--dnd-text); }
 .cs-loading { color: var(--dnd-faint); font-style: italic; padding: 12px 0; }
 .cs-cluster { display: grid; grid-template-columns: 112px minmax(0, 1fr) 150px; gap: 10px; align-items: stretch; }
+.cs-who { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 4px; }
+.cs-who-text { flex: 1; min-width: 0; }
+.cs-who-text .cs-name { font-size: 26px; overflow-wrap: break-word; hyphens: auto; }
+/* The character's picture: a framed portrait beside the name. */
+.cs-portrait { position: relative; flex: none; width: 92px; height: 92px; display: grid; place-items: center; padding: 0; overflow: hidden; border: 1px solid #a88a58; background: radial-gradient(circle at 50% 35%, #3a2f22, #15110c); box-shadow: inset 0 0 0 3px #1a1510, inset 0 0 0 4px #6b5534, 0 8px 24px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.cs-portrait:disabled { cursor: default; }
+.cs-portrait img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; }
+.cs-portrait.empty span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--dnd-title); font-size: 24px; color: #6b5534; }
+@media (max-width: 560px) { .cs-portrait { width: 72px; height: 72px; } }
+.cs-portrait.empty span svg { color: var(--dnd-faint); }
+.cs-portrait:hover:not(:disabled), .cs-portrait.over { box-shadow: inset 0 0 0 3px #1a1510, inset 0 0 0 4px var(--dnd-gold), 0 8px 24px rgba(0, 0, 0, 0.35); }
+.cs-levelundo { margin-top: 4px; display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--dnd-ink-soft); font-family: var(--dnd-title); font-size: 9.5px; letter-spacing: 0.05em; cursor: pointer; text-decoration: underline dotted; }
+/* Level up */
+.fv-compendium.lu { width: min(760px, calc(100% - 40px)); }
+.lu-roll { width: 64px; height: 30px; text-align: center; background: #0e0b08; border: 1px solid var(--dnd-line); color: var(--dnd-text); font-family: var(--dnd-title); font-size: 14px; }
+.lu-ability { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; border: 1px solid var(--dnd-line); background: linear-gradient(180deg, #221c15, #191510); color: var(--dnd-text); cursor: pointer; }
+.lu-ability span { font-family: var(--dnd-title); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dnd-faint); }
+.lu-ability b { font-family: var(--dnd-title); font-size: 22px; }
+.lu-ability small { color: var(--dnd-muted); }
+.lu-ability.on { border-color: var(--dnd-gold); background: linear-gradient(180deg, rgba(201, 164, 92, 0.22), rgba(201, 164, 92, 0.06)); }
+.lu-ability:disabled { opacity: 0.4; cursor: default; }
+.lu-feat { margin-top: 8px; padding: 8px 12px; border-left: 2px solid var(--dnd-gold); color: var(--dnd-muted); }
+.lu-sub { color: var(--dnd-gold); font-size: 12px; }
+.fv-compendium.lu-draw { width: min(560px, calc(100% - 40px)); }
+.lu-look { height: auto; padding: 8px 10px; resize: vertical; }
+.lu-pic { display: block; width: 100%; max-width: 384px; margin: 10px auto 0; aspect-ratio: 1; object-fit: cover; border: 1px solid #a88a58; }
+.lu .cw-detail .spin, .lu-draw .cw-detail .spin { animation: gm-spin 0.9s linear infinite; }
 .cs-tag {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 16px 8px 18px;
   background: linear-gradient(180deg, #ecdfc2, #d8c49c); color: var(--dnd-ink); border: 1px solid #a88a58;

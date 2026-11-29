@@ -54,7 +54,7 @@ A **Gemini** row sits under the campaign's links:
     encounters and treasure, plus a few new story beats.
   - **Add session** makes the session's page and the beats, linked to the session and to the
     NPCs, locations and factions they involve.
-- **Bring in from Gemini**: see section 5.
+- **Bring in from Gemini**: see section 6.
 
 ## 3. On any page
 
@@ -72,7 +72,14 @@ choose **Add to the page**, **Replace page** or **Try again**.
 In the editor, **`/gemini`** (*Gemini: write here*) does the same and puts the text where your
 cursor is.
 
-## 4. On a battle map
+## 4. A character's picture
+
+On a character sheet, click the picture frame beside the name, then **Draw it with Gemini…**. Gemini
+draws the character from the sheet (race, class, subclass, background, backstory) and how you
+say they look. It uses a model from your key's list that can draw (one with "image" in its name).
+Not every plan includes one; uploading your own picture always works.
+
+## 5. On a battle map
 
 **Map → Generate → Or describe it to Gemini**: describe the place ("a flooded dwarven shrine, lit
 by green fungus, guarded by a cult"). Gemini then:
@@ -83,7 +90,7 @@ by green fungus, guarded by a cult"). Gemini then:
 The map is made by the [generator](battlemap.md#6-generate), so you can edit every room, wall and
 prop.
 
-## 5. Bring in what you made in the Gemini app
+## 6. Bring in what you made in the Gemini app
 
 On the campaign page: **Bring in from Gemini**. No API key is needed.
 

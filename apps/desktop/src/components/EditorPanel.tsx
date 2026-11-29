@@ -18,7 +18,8 @@ import { MobileHeader } from '../mobile/MobileChrome'
 import { SyncChip } from '../sync/SyncDialog'
 import { campaigns } from '../dnd/hub'
 import { openPublish } from '../dnd/PublishDialog'
-import { PanelRight, ScrollText } from 'lucide-react'
+import { PanelRight, ScrollText, Tv } from 'lucide-react'
+import { openScreen } from '../screen/ScreenDialog'
 
 function Tab({ id }: { id: string }) {
   const page = useApp((s) => s.pages[id])
@@ -247,6 +248,9 @@ export function EditorPanel() {
               { label: 'Page theme…', icon: <Palette size={14} />, onSelect: () => setTimeout(openPageThemeMenu) },
               { label: 'Save to Burrow…', icon: <BookmarkCheck size={14} />, onSelect: () => openSaveToBurrow(page.id) },
               ...(campaigns().length ? [{ label: 'Publish to table…', icon: <ScrollText size={14} />, onSelect: () => openPublish(page.id) }] : []),
+              ...(campaigns().length && page.kind !== 'database'
+                ? [{ label: 'Show on the table’s screen…', icon: <Tv size={14} />, onSelect: () => openScreen({ campaignId: campaignOf(page.id) ?? campaigns()[0].id, pageId: page.id }) }]
+                : []),
               ...(page.kind !== 'database' ? [{ label: 'Write with Gemini…', icon: <Sparkles size={14} />, onSelect: () => openGemini({ mode: 'expand', pageId: page.id, campaignId: campaignOf(page.id) }) }] : []),
               { label: 'Add sub-page', icon: <Plus size={14} />, onSelect: () => createPage({ parentId: page.id }) },
               { label: 'Add sub-page from template…', icon: <FileStack size={14} />, onSelect: () => openTemplateDialog({ parentId: page.id }) },

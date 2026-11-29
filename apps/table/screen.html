@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1a100a" />
+<title>BrainWaves · Screen</title>
+<style>
+@font-face { font-family: 'Cinzel'; font-weight: 500; src: url(/assets/cinzel-500.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cinzel'; font-weight: 700; src: url(/assets/cinzel-700.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'EB Garamond'; font-weight: 400; src: url(/assets/garamond-400.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'EB Garamond'; font-weight: 400; font-style: italic; src: url(/assets/garamond-400i.woff2) format('woff2'); font-display: swap; }
+html, body { margin: 0; height: 100%; background: #0b0806; overflow: hidden; }
+body.idle { cursor: none; }
+#hint { position: fixed; z-index: 20; left: 50%; bottom: 3vh; transform: translateX(-50%); padding: 8px 16px; background: rgba(26, 16, 10, .85); border: 1px solid #6b4a2c; color: #e3c27a; font: 15px 'EB Garamond', Georgia, serif; letter-spacing: .04em; transition: opacity .6s; }
+#hint.gone { opacity: 0; pointer-events: none; }
+</style>
+<link rel="stylesheet" href="/assets/screen.css" />
+</head>
+<body>
+<div id="screen"></div>
+<div id="hint">Click (or press OK) for full screen</div>
+<script src="/assets/effects.js"></script>
+<script src="/assets/screen-view.js"></script>
+<script src="/assets/screen.js"></script>
+</body>
+</html>

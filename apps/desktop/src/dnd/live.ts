@@ -403,6 +403,8 @@ export class Live {
   private partyTimer: ReturnType<typeof setInterval> | undefined
   private lastParty = ''
   private closing = false
+  /** What the TV page shows (sent again when the connection opens). */
+  private screenState: import('../screen/screen').ScreenState | null = null
 
   constructor(readonly campaignId: string) {}
 
@@ -450,6 +452,7 @@ export class Live {
       void this.push()
       void this.pushRules()
       void this.pushParty()
+      if (this.screenState) void this.screen(this.screenState)
       // Sheets change in BrainWaves (hit points, level ups): keep the players' copies fresh.
       clearInterval(this.partyTimer)
       this.partyTimer = setInterval(() => void this.pushParty(), 15000)
@@ -515,6 +518,27 @@ export class Live {
   schedule() {
     clearTimeout(this.timer)
     this.timer = setTimeout(() => void this.push(), 120)
+  }
+
+  /** What the TV page (/screen/<room>) shows: pictures go as hashes, each sent once. */
+  async screen(state: import('../screen/screen').ScreenState) {
+    this.screenState = state
+    if (this.state.status !== 'live') return
+    const out = structuredClone(state)
+    const swap = async (img: { src?: string; hash?: string } | null | undefined) => {
+      if (!img?.src) return
+      if (!img.src.startsWith('data:')) return // a web address: the TV loads it itself
+      const { hash, data } = await hashed(img.src)
+      if (!this.sent.has(hash)) {
+        this.send({ t: 'image', hash, data })
+        this.sent.add(hash)
+      }
+      img.hash = hash
+      delete img.src
+    }
+    await swap(out.slide?.image)
+    for (const p of out.saver?.images ?? []) await swap(p.img)
+    this.send({ t: 'screen', screen: out })
   }
 
   private send(m: unknown) {

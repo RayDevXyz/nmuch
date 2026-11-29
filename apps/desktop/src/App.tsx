@@ -18,6 +18,7 @@ import { WidgetsDialog } from './widgets/WidgetsDialog'
 import { ModulesDialog } from './modules/ModulesDialog'
 import { ParaDialogs } from './para/ParaDialogs'
 import { PublishHost } from './dnd/PublishDialog'
+import { ScreenHost } from './screen/ScreenDialog'
 import { CompendiumHost, openCompendium } from './dnd/Compendium'
 import { CharacterWizardHost } from './dnd/CharacterWizard'
 import { getRoles, showsCanvas } from './dnd/api'
@@ -206,6 +207,7 @@ export default function App() {
       <TemplateDialog />
       <ParaDialogs />
       <PublishHost />
+      <ScreenHost />
       <CalloutStyleMenu />
       <LinkDatabaseDialog />
       {widgetsDialog && <WidgetsDialog />}

@@ -100,7 +100,7 @@ function PublishDialog({ pageId }: { pageId: string }) {
                     <input type="radio" checked={kind === k} onChange={() => setKind(k)} />
                     <span>
                       <b>{KIND_LABEL[k]}</b>
-                      <small>{k === 'log' ? 'What happened in a session or an expedition.' : k === 'story' ? 'Where the story stands: the big picture.' : 'A handout, a map, a letter, anything else.'}</small>
+                      <small>{k === 'log' ? 'What happened in a session or an expedition.' : k === 'story' ? 'Where the story stands: the big picture.' : k === 'shown' ? 'What you showed on the table’s screen.' : 'A handout, a map, a letter, anything else.'}</small>
                     </span>
                   </label>
                 ))}

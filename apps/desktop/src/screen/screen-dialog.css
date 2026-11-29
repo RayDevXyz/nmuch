@@ -1,0 +1,41 @@
+/* The DM's screen controller (ScreenDialog.tsx). */
+.scr-dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.scr-dialog-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; overflow: auto; }
+.scr-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.scr-col h4 { margin: 6px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3, #8a8a8a); }
+
+.scr-preview { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; background: #0b0806; box-shadow: 0 0 0 1px var(--border, rgba(127, 127, 127, .3)); }
+/* The real screen page at 1280×720, scaled to fit (ScreenDialog sets the scale). */
+.scr-preview iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; }
+.scr-now { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 8px; border-radius: 4px; background: rgba(0, 0, 0, .6); color: #f3e6c6; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.scr-outputs { display: flex; flex-direction: column; gap: 6px; }
+.scr-out { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border, rgba(127, 127, 127, .3)); }
+.scr-out.on { border-color: #c9a45c; background: rgba(201, 164, 92, .1); }
+.scr-out b { display: block; font-size: 13px; }
+.scr-out small { display: block; font-size: 12px; color: var(--text-3, #8a8a8a); }
+.scr-url { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; background: var(--surface-2, rgba(127, 127, 127, .12)); }
+.scr-url code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; user-select: all; }
+
+.scr-fx-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.scr-fx-chips button, .scr-modes button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border, rgba(127, 127, 127, .3)); background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.scr-fx-chips button:hover, .scr-modes button:hover { background: var(--hover, rgba(127, 127, 127, .12)); }
+.scr-fx-chips button.on, .scr-modes button.on { border-color: #c9a45c; background: rgba(201, 164, 92, .18); }
+.scr-range { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.scr-range input { flex: 1; accent-color: #c9a45c; }
+
+.scr-modes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.scr-modes select { margin-left: auto; font-size: 12px; }
+.scr-journal { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.scr-search { padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border, rgba(127, 127, 127, .3)); background: transparent; color: inherit; font: inherit; font-size: 13px; }
+.scr-pages { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 52vh; border: 1px solid var(--border, rgba(127, 127, 127, .3)); border-radius: 8px; }
+.scr-pages li { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; border-bottom: 1px solid var(--border, rgba(127, 127, 127, .15)); }
+.scr-pages li:last-child { border-bottom: 0; }
+.scr-pages li.first { background: rgba(201, 164, 92, .08); }
+.scr-pages li.live { box-shadow: inset 3px 0 0 #c9a45c; }
+.scr-page-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.scr-empty { color: var(--text-3, #8a8a8a); font-size: 12.5px; }
+
+@media (max-width: 760px) { .scr-dialog-body { grid-template-columns: 1fr; } .scr-pages { max-height: none; } }
+.scr-pages li .setting-action { flex: none; width: auto; }
+.scr-out .setting-action { width: auto; }

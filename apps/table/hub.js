@@ -76,7 +76,7 @@
 
   // ---------------------------------------------------------------- journal
 
-  const KIND = { story: 'The story so far', log: 'Expedition logs', page: 'Handouts & pages' }
+  const KIND = { story: 'The story so far', shown: 'Shown at the table', log: 'Expedition logs', page: 'Handouts & pages' }
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
   const defaultPage = () => (journal.find((p) => p.kind === 'story') || [...journal].sort((a, b) => b.published - a.published)[0] || {}).id
 
@@ -88,12 +88,12 @@
       return
     }
     let html = ''
-    for (const kind of ['story', 'log', 'page']) {
+    for (const kind of ['story', 'shown', 'log', 'page']) {
       const list = journal.filter((p) => p.kind === kind).sort((a, b) => b.published - a.published)
       if (!list.length) continue
       html += `<h3>${KIND[kind]}</h3><ul>`
       for (const p of list)
-        html += `<li><button class="jl-item ${opened === p.id ? 'on' : ''}" data-page="${esc(p.id)}"><span class="jl-icon">${esc(p.icon || (kind === 'log' ? '📜' : kind === 'story' ? '🗺' : '📄'))}</span><span class="jl-title">${esc(p.title || 'Untitled')}</span><small>${day(p.published)}${p.updated - p.published > 60000 ? ' · updated' : ''}</small></button></li>`
+        html += `<li><button class="jl-item ${opened === p.id ? 'on' : ''}" data-page="${esc(p.id)}"><span class="jl-icon">${esc(p.icon || (kind === 'log' ? '📜' : kind === 'story' ? '🗺' : kind === 'shown' ? '🖼' : '📄'))}</span><span class="jl-title">${esc(p.title || 'Untitled')}</span><small>${day(p.published)}${p.updated - p.published > 60000 ? ' · updated' : ''}</small></button></li>`
       html += `</ul>`
     }
     box.innerHTML = html

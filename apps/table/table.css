@@ -395,3 +395,12 @@ button.char:hover { border-color: var(--gold); }
   .modal { padding: 0; align-items: end; }
   .modal-card { width: 100%; max-height: 92vh; border-radius: 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); }
 }
+
+/* Reading about a race, class or background in the character builder */
+.wiz-more { margin-left: 6px; color: var(--gold-2); font-style: normal; text-decoration: underline dotted; white-space: nowrap; }
+.wiz-read { grid-column: 1 / -1; max-height: 46vh; overflow-y: auto; margin: 8px 0 2px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--gold); background: rgba(255, 250, 235, .45); font-family: var(--body); font-size: 15.5px; letter-spacing: 0; text-transform: none; color: var(--text); }
+.wiz-read h2 { font-size: 20px; }
+.wiz-read h4 { margin: 0 0 6px; font-family: var(--title); font-weight: 500; color: var(--gold-2); }
+.wiz-read p { margin: 0 0 8px; }
+.wiz-read .fv-card header::after { background: #ece0c2; }
+.wiz-read [data-back] { margin-bottom: 8px; }

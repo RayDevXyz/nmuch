@@ -181,6 +181,11 @@ Type **`/character`** in any page (or press **New character** on the Characters 
    added and shown.
 4. **Class skills.** Skills from your background are already ticked.
 
+Under each race, class and background you choose, **Read more** opens what your 5etools says
+about it: a race's traits, a background's features, a class's proficiencies, saving throws,
+subclasses and 1st-level features. Players get the same on the table site when they build a
+character: the full entry when you've published the compendium, otherwise a few sentences.
+
 The character gets a page with the **sheet** at the top, and room for backstory and notes below
 it.
 

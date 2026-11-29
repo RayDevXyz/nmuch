@@ -470,5 +470,10 @@
   }
   const card = (e) => `<article class="fv-card"><header><h2>${esc(e.name)}</h2><p>${esc(subtitle(e))}<span class="fv-src">${esc(e.source)}${e.raw.page ? `, p. ${e.raw.page}` : ''}</span></p></header><div class="fv-body">${body(e)}</div></article>`
 
-  window.bwHub = { onMessage, show, openRef }
+  /** An entry of the table's compendium as HTML (null: not published), for the character builder. */
+  async function entryHtml(ref) {
+    const e = await find(ref)
+    return e ? card(e) : null
+  }
+  window.bwHub = { onMessage, show, openRef, entryHtml }
 })()

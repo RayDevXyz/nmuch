@@ -613,3 +613,8 @@ input.cs-stat-value:focus { outline: 1px solid var(--dnd-gold); }
 /* Gemini's row on a campaign page */
 .cp-gemini { margin-top: -4px; }
 .cp-gemini-label { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; color: var(--dnd-accent, #c9a45c); font-family: var(--dnd-title, serif); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* Reading about a race, class or background while making a character */
+.cw-more { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--dnd-gold-bright); font: inherit; font-style: normal; font-size: 13px; text-decoration: underline dotted; cursor: pointer; }
+.cw-about { margin-top: 8px; max-height: 340px; overflow-y: auto; padding: 10px 14px; border: 1px solid var(--dnd-line); border-left: 2px solid var(--dnd-gold); background: rgba(201, 164, 92, 0.05); color: var(--dnd-text); font-size: 15px; line-height: 1.5; }
+.cw-about .fv-props { margin-bottom: 8px; }

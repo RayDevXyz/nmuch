@@ -1,6 +1,7 @@
 import { queryDatabase } from '../database/api'
 import { createCharacter, dndWorkspace, getSheet, refreshRoles } from './api'
-import { entries, find, SIZE, type Entry } from './fivee'
+import { entries, find, SIZE, type Entry, type Raw } from './fivee'
+import { plainText } from './render'
 import type { CharacterRules, Submission } from './live'
 import { backgroundSkills, buildSheet, classSkillChoice, levelUp, POINT_COST, racialBonuses, STANDARD_ARRAY, type Sheet } from './rules'
 
@@ -16,6 +17,8 @@ export interface RaceOption {
   bonus: Record<string, number>
   size?: string
   speed?: number
+  /** A few sentences to read before choosing. */
+  about?: string
 }
 export interface ClassOption {
   name: string
@@ -24,11 +27,13 @@ export interface ClassOption {
   skills: { from: string[]; count: number }
   saves: string[]
   caster: boolean
+  about?: string
 }
 export interface BackgroundOption {
   name: string
   source: string
   skills: string[]
+  about?: string
 }
 export interface RuleOptions {
   races: RaceOption[]
@@ -47,6 +52,42 @@ export async function characterSources(): Promise<{ source: string; count: numbe
 }
 
 /** What players may choose from, under the campaign's rules. */
+/** A class in a few lines: its proficiencies and first-level features. */
+function classAbout(raw: Raw): string {
+  const sp = raw.startingProficiencies ?? {}
+  const list = (v: unknown): string => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? plainText(x) : '')).filter(Boolean).join(', ') : '')
+  const parts = [
+    sp.armor?.length ? `Armor: ${list(sp.armor)}.` : '',
+    sp.weapons?.length ? `Weapons: ${list(sp.weapons)}.` : '',
+    raw.subclassTitle ? `Later chooses a ${String(raw.subclassTitle).toLowerCase()}.` : '',
+    ((raw.features ?? []) as Raw[]).filter((f) => f.level === 1).length ? `At 1st level: ${((raw.features ?? []) as Raw[]).filter((f) => f.level === 1).map((f) => f.name).join(', ')}.` : '',
+  ]
+  return parts.filter(Boolean).join(' ')
+}
+
+/** A few sentences about an option, as plain text, for players to read before they choose. */
+function about(raw: Raw, max = 520): string {
+  const out: string[] = []
+  let n = 0
+  const walk = (v: unknown, depth: number) => {
+    if (n >= max || depth > 4) return
+    if (typeof v === 'string') {
+      const t = plainText(v).trim()
+      if (t) (out.push(t), (n += t.length))
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, depth + 1))
+    else if (v && typeof v === 'object') {
+      const o = v as Raw
+      // Tables and lists of options say little in a sentence: their own text first.
+      if (o.type === 'table') return
+      if (typeof o.name === 'string' && depth > 1) (out.push(`${o.name}.`), (n += o.name.length))
+      walk(o.entries ?? o.items, depth + 1)
+    }
+  }
+  walk(raw.entries, 0)
+  const text = out.join(' ').replace(/\s+/g, ' ').trim()
+  return text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text
+}
+
 export async function ruleOptions(rules: CharacterRules): Promise<RuleOptions> {
   const ok = allowed(rules)
   const [races, classes, backgrounds] = await Promise.all([list('race'), list('class'), list('background')])
@@ -54,7 +95,7 @@ export async function ruleOptions(rules: CharacterRules): Promise<RuleOptions> {
     races: races.filter(ok).map((e) => {
       const size = Array.isArray(e.raw.size) ? e.raw.size[0] : e.raw.size
       const speed = typeof e.raw.speed === 'number' ? e.raw.speed : e.raw.speed?.walk
-      return { name: e.name, source: e.source, bonus: racialBonuses(e.raw) as Record<string, number>, size: SIZE[size] ?? undefined, speed }
+      return { name: e.name, source: e.source, bonus: racialBonuses(e.raw) as Record<string, number>, size: SIZE[size] ?? undefined, speed, about: about(e.raw) }
     }),
     classes: classes.filter(ok).map((e) => ({
       name: e.name,
@@ -63,8 +104,9 @@ export async function ruleOptions(rules: CharacterRules): Promise<RuleOptions> {
       skills: classSkillChoice(e.raw),
       saves: e.raw.proficiency ?? [],
       caster: !!e.raw.spellcastingAbility,
+      about: classAbout(e.raw),
     })),
-    backgrounds: backgrounds.filter(ok).map((e) => ({ name: e.name, source: e.source, skills: backgroundSkills(e.raw) })),
+    backgrounds: backgrounds.filter(ok).map((e) => ({ name: e.name, source: e.source, skills: backgroundSkills(e.raw), about: about(e.raw) })),
   }
 }
 

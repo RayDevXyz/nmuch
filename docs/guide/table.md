@@ -28,6 +28,12 @@ The table site is the players' **hub**: four tabs, **Table** (the battle map), *
 **Compendium** and **Characters**. See [The players' hub](#the-players-hub) below.
 - See their character's hit points, the initiative order, and who else is at the table.
 
+The hub looks like an old book: parchment pages with ink and red headings in a leather cover.
+On a phone the tabs sit at the bottom: **Map** (the whole screen, with its tools above the
+tabs), **Character** (opens on the player's own sheet, with its picture), **Party** (dice,
+initiative and who's on the map, which sit beside the map on a bigger screen), **Journal** and
+**Compendium**. Reading pages show one at a time, with a back bar at the top.
+
 They can't see hidden tokens, creatures standing in the fog, monsters' hit points (only
 *bloodied* or *down*), your notes, or anything else in BrainWaves. BrainWaves decides what to
 send, so nothing hidden reaches the server.

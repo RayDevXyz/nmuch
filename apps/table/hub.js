@@ -1,9 +1,10 @@
-// BrainWaves table: the players' hub around the battle map. Four tabs:
-//   Table      the battle map (table.js)
+// BrainWaves table: the players' hub around the battle map, dressed as an old book. Tabs:
+//   Map        the battle map (table.js)
+//   Character  your own characters, read-only sheets, and building new ones (characters.js)
+//   Party      on a phone: dice, initiative and who's on the map (beside the map on a big screen)
 //   Journal    pages the DM published from BrainWaves: expedition logs, the story so far, handouts
 //   Compendium the player-facing part of the DM's 5etools (spells, items, races, classes,
 //              backgrounds, feats, conditions), published from BrainWaves; no monsters
-//   Characters your own characters, read-only sheets, and building new ones (characters.js)
 // Plain JavaScript, no build step, served by bw-table.
 ;(() => {
   'use strict'
@@ -13,11 +14,17 @@
 
   // ---------------------------------------------------------------- tabs
 
-  const TABS = ['table', 'journal', 'compendium', 'characters']
+  const TABS = ['table', 'journal', 'compendium', 'characters', 'party']
+  const narrow = () => window.matchMedia('(max-width: 760px)').matches
   let tab = 'table'
   function show(t, push = true) {
     if (!TABS.includes(t)) t = 'table'
+    // The party's things sit beside the map on a big screen: there, "party" is the map.
+    if (t === 'party' && !narrow()) t = 'table'
     tab = t
+    // Each tab opens on its own first page (a phone shows one page at a time).
+    document.body.classList.remove('reading')
+    if (t === 'characters') window.bwChars?.showMine()
     $('table').className = `screen view-${t}`
     for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === t)
     for (const v of document.querySelectorAll('.hub-view')) v.hidden = v.id !== `view-${t}`

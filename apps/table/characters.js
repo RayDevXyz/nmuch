@@ -42,6 +42,9 @@
       subs = m.submissions || []
     } else if (m.t === 'rules') rules = m.rules || null
     else if (m.t === 'party') party = m.party || []
+    // Already on the Character tab (a phone, say) when your sheet arrives: show it.
+    if ((m.t === 'welcome' || m.t === 'party') && $('table')?.classList.contains('view-characters') && !document.body.classList.contains('reading'))
+      setTimeout(() => window.bwChars?.showMine())
     else if (m.t === 'submissions') {
       // Tell the player when the DM decided.
       for (const s of m.submissions || []) {
@@ -124,6 +127,16 @@
   }
   const refLink = (cat, name) => `<a href="#" data-ref-cat="${cat}" data-ref-name="${esc(name)}">${esc(name)}</a>`
   $('sheet-back')?.addEventListener('click', () => document.body.classList.remove('reading'))
+  // Opening the Character tab on a phone: straight to your own sheet, when you have one.
+  window.bwChars = {
+    showMine() {
+      const mine = party.filter((c) => c.mine)
+      if (!mine.length) return
+      if (!mine.some((c) => c.id === shownSheet)) shownSheet = mine[0].id
+      render()
+      document.body.classList.add('reading')
+    },
+  }
 
   function renderSheet(id) {
     const c = party.find((x) => x.id === id)

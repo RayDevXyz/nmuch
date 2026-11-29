@@ -151,11 +151,26 @@ export interface LiveState {
   rolls: Roll[]
   /** Characters waiting for the DM. */
   submissions: Submission[]
+  /** Level ups players chose on the table site, waiting for the DM. */
+  levelups: LevelUpRequest[]
   /** The battle map players see (null: none). */
   showing: string | null
 }
 
-const idle = (): LiveState => ({ status: 'off', players: [], pings: [], drawings: [], requests: [], rolls: [], submissions: [], showing: null })
+const idle = (): LiveState => ({ status: 'off', players: [], pings: [], drawings: [], requests: [], rolls: [], submissions: [], levelups: [], showing: null })
+
+/** A player's choices for their character's next level (see levelOptions.ts). */
+export interface LevelUpRequest {
+  /** The character (its page). */
+  id: string
+  player: string
+  name: string
+  level: number
+  choice: import('./levelOptions').LevelChoice
+  status: 'pending' | 'returned'
+  note: string
+  at: number
+}
 
 // ---- what players may see
 
@@ -597,8 +612,18 @@ export class Live {
   async pushParty() {
     if (this.state.status !== 'live') return
     const { loadParty } = await import('./tableCharacters')
-    const party = await loadParty(this.campaignId).catch(() => null)
-    if (!party) return
+    const { allFeatures, levelOptions } = await import('./levelOptions')
+    const loaded = await loadParty(this.campaignId).catch(() => null)
+    if (!loaded) return
+    // Each sheet with its class features (for players to read), and, when the DM lets a character
+    // level up, what its next level asks of the player.
+    const party = await Promise.all(
+      loaded.map(async (c) => ({
+        ...c,
+        features: c.sheet ? await allFeatures(c.sheet).catch(() => []) : [],
+        next: c.sheet?.levelUpReady && c.sheet.level < 20 ? await levelOptions(c.sheet).catch(() => null) : null,
+      })),
+    )
     const json = JSON.stringify(party)
     if (json === this.lastParty) return
     this.lastParty = json
@@ -613,6 +638,7 @@ export class Live {
           requests: (m.requests as MoveRequest[]) ?? [],
           rolls: ((m.rolls as Roll[]) ?? []).slice(-30).reverse(),
           submissions: (m.submissions as Submission[]) ?? [],
+          levelups: (m.levelups as LevelUpRequest[]) ?? [],
         })
         break
       case 'players':
@@ -644,6 +670,14 @@ export class Live {
         this.set({ submissions: [...this.state.submissions.filter((x) => x.id !== sub.id), sub] })
         break
       }
+      case 'levelup': {
+        const lu = m.levelup as LevelUpRequest
+        this.set({ levelups: [...this.state.levelups.filter((x) => x.id !== lu.id), lu] })
+        break
+      }
+      case 'levelupDone':
+        this.set({ levelups: this.state.levelups.filter((x) => x.id !== m.id) })
+        break
       case 'withdrawn':
         this.set({ submissions: this.state.submissions.filter((x) => x.id !== m.id) })
         break
@@ -673,6 +707,14 @@ export class Live {
       this.lastParty = ''
       void this.pushParty()
     }
+  }
+
+  /** Answer a player's level up (approved: BrainWaves has applied it to the sheet). */
+  reviewLevelUp(id: string, approve: boolean, note: string) {
+    this.send({ t: 'levelupReviewed', id, approve, note })
+    this.set({ levelups: this.state.levelups.filter((x) => x.id !== id) })
+    this.lastParty = ''
+    void this.pushParty()
   }
 
   ping(x: number, y: number) {

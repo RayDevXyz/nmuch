@@ -203,12 +203,23 @@ it.
   - **Hit points:** take the average, or roll (or type your own dice's roll). Constitution is
     added.
   - **Subclass:** chosen when the class gets it (a wizard's Arcane Tradition at 2, a fighter's
-    Archetype at 3), from your 5etools.
+    Archetype at 3), from your 5etools. A character still without one (a warlock or cleric, whose
+    class chooses at 1st level) is asked at its next level up.
   - **Ability Score Improvement:** at the levels the class gets one, +2 to one score, +1 to two,
     or a feat from your 5etools. A higher Constitution raises the hit points of every level, as
     the rules say.
+  - **Class options:** what the class (or subclass) lets you pick at this level, from your
+    5etools' optional features: eldritch invocations, fighting styles, metamagic, a battle
+    master's maneuvers… Ones you already have, and ones needing a higher level, aren't offered.
+  - **Expertise:** when the level brings it (a rogue's 6th, a bard's 3rd and 10th), two skills
+    you're proficient in.
+  - **Spells:** new cantrips, and the spells a known caster learns (a warlock, a sorcerer, a
+    bard) or a wizard writes in the spellbook, from the class's list, up to the highest level of
+    slot the character has.
   - **What's new:** the class's and subclass's new features to read, and the new spell slots.
-  - **Undo** under the level takes the last level up back.
+  - **Undo** under the level takes the last level up back (spells and expertise included).
+  - **Let the player level up:** under the level, lets the player choose all of this themselves
+    on the table site; you approve it. See [the table](table.md#leveling-up).
   - Subclass features and feats are listed on the sheet's Features tab.
 - **Status:** HP, XP and hit-dice bars.
   - Type an amount, then **Damage**, **Heal** or **Temp** (temporary hit points absorb damage

@@ -30,6 +30,7 @@
   let rules = null
   let party = []
   let subs = []
+  let levelups = []
 
   const table = () => window.bwTable
 
@@ -40,6 +41,14 @@
       rules = m.rules || null
       party = m.party || []
       subs = m.submissions || []
+      levelups = m.levelups || []
+    } else if (m.t === 'levelups') {
+      for (const l of levelups) {
+        const now = (m.levelups || []).find((x) => x.id === l.id)
+        if (!now && l.status === 'pending') table().toast(`Your DM approved ${l.name}'s level ${l.level}!`)
+        else if (now && now.status === 'returned' && l.status !== 'returned') table().toast(`Your DM sent ${l.name}'s level up back with a note.`)
+      }
+      levelups = m.levelups || []
     } else if (m.t === 'rules') rules = m.rules || null
     else if (m.t === 'party') party = m.party || []
     else if (m.t === 'submissions') {
@@ -156,8 +165,9 @@
         <header class="sheet-head ${portrait ? 'with-portrait' : ''}">
           ${portrait ? `<img class="sheet-portrait" src="${portrait}" alt="">` : ''}
           <h2>${esc(c.name)}</h2>
-          <p>${esc([s.race, s.classLabel || (s.class ? `${s.class} ${lvl}` : ''), s.background, s.alignment].filter(Boolean).join(' · '))}${c.player || s.player ? ` <span class="muted">— played by ${esc(c.player || s.player)}</span>` : ''}</p>
+          <p>${esc([s.race, (s.classLabel || (s.class ? `${s.class} ${lvl}` : '')) + (s.subclass ? ` (${s.subclass})` : ''), s.background, s.alignment].filter((x) => x && x.trim()).join(' · '))}${c.player || s.player ? ` <span class="muted">— played by ${esc(c.player || s.player)}</span>` : ''}</p>
         </header>
+        ${levelUpBox(c)}
         <div class="sheet-stats">
           <div><small>Armor</small><b>${s.ac ?? '—'}</b></div>
           <div><small>Hit points</small><b>${hp.current ?? '—'}<span>/${hp.max ?? '—'}</span></b>${hp.temp ? `<small>+${hp.temp} temp</small>` : ''}</div>
@@ -173,13 +183,211 @@
           <section><h3>Saving throws</h3><ul class="sheet-list">${ABILITIES.map((a) => `<li class="${(s.saves || []).includes(a) ? 'prof' : ''}"><span>${ABILITY_NAME[a]}</span><b>${signed(save(a))}</b></li>`).join('')}</ul></section>
           <section><h3>Skills</h3><ul class="sheet-list">${SKILLS.map((sk) => `<li class="${s.skills?.[sk[0]] ? 'prof' : ''}"><span>${sk[1]} <small>${sk[2]}</small></span><b>${signed(skill(sk))}</b></li>`).join('')}</ul></section>
         </div>
+        ${featuresHtml(c)}
         ${(s.conditions || []).length ? `<section><h3>Conditions</h3><p>${(s.conditions || []).map(esc).join(', ')}</p></section>` : ''}
         ${(s.spells || []).length ? `<section><h3>Spells</h3><p>${s.spells.map((x) => `${refLink('spell', x.name)}${x.prepared ? ' ✦' : ''}`).join(', ')}</p></section>` : ''}
         ${(s.inventory || []).length ? `<section><h3>Equipment</h3><p>${s.inventory.map((x) => `${refLink('item', x.name)}${x.qty > 1 ? ` ×${x.qty}` : ''}`).join(', ')}</p></section>` : ''}
+        ${historyHtml(s)}
         ${s.backstory ? `<section><h3>Backstory</h3><p class="prose">${esc(s.backstory)}</p></section>` : ''}
         <p class="muted small">Read-only: your DM keeps this sheet in BrainWaves, and changes show up here.</p>
       </div>`
     )
+    target.querySelector('[data-levelup]')?.addEventListener('click', () => openLevelUp(c))
+  }
+
+  // ---------- what the sheet shows of levels
+
+  /** Level up: the button (when the DM allows it), or where the request stands. */
+  function levelUpBox(c) {
+    const s = c.sheet || {}
+    const req = levelups.find((l) => l.id === c.id)
+    if (req && req.status === 'pending') return `<div class="lv-box pending"><b>Level ${req.level}</b> is waiting for your DM to approve.<button class="small" data-levelup>Change</button></div>`
+    if (!c.mine || !s.levelUpReady || !c.next) return ''
+    if (req && req.status === 'returned') return `<div class="lv-box returned"><b>Your DM sent level ${req.level} back.</b>${req.note ? `<q>${esc(req.note)}</q>` : ''}<button class="gold small" data-levelup>Change &amp; resend</button></div>`
+    return `<div class="lv-box"><span>Your DM lets ${esc(c.name)} grow stronger.</span><button class="gold" data-levelup>✦ Level up to ${c.next.level}</button></div>`
+  }
+
+  /** Class features by level, feats, and the options picked along the way. */
+  function featuresHtml(c) {
+    const s = c.sheet || {}
+    const feats = s.feats || []
+    const byLevel = new Map()
+    for (const f of c.features || []) byLevel.set(f.level, [...(byLevel.get(f.level) || []), f])
+    const picks = (s.levels || []).flatMap((l) => l.picks || [])
+    const groups = new Map()
+    for (const p of picks) groups.set(p.feature, [...(groups.get(p.feature) || []), p.name])
+    let html = ''
+    if (byLevel.size)
+      html += `<section><h3>Features</h3><ul class="lv-feats">${[...byLevel.entries()].map(([l, fs]) => `<li><span class="lv-n">${l}</span><span>${fs.map((f) => `${esc(f.name)}${f.sub ? ` <em>${esc(s.subclass || '')}</em>` : ''}`).join(', ')}</span></li>`).join('')}</ul></section>`
+    if (groups.size) html += `<section><h3>Class options</h3>${[...groups.entries()].map(([f, l]) => `<p><b>${esc(f)}:</b> ${l.map(esc).join(', ')}</p>`).join('')}</section>`
+    if (feats.length) html += `<section><h3>Feats</h3><p>${feats.map((f) => refLink('feat', f.name)).join(', ')}</p></section>`
+    const ex = SKILLS.filter(([k]) => s.skills?.[k] === 2).map(([, l]) => l)
+    if (ex.length) html += `<section><h3>Expertise</h3><p>${ex.map(esc).join(', ')}</p></section>`
+    return html
+  }
+
+  /** What each level up brought. */
+  function historyHtml(s) {
+    const levels = s.levels || []
+    if (!levels.length) return ''
+    const line = (l) =>
+      [
+        `+${l.hp} HP`,
+        l.subclass ? esc(l.subclass) : '',
+        Object.entries(l.asi || {}).filter(([, n]) => n).map(([a, n]) => `${ABILITY_NAME[a] || a} +${n}`).join(', '),
+        l.feat ? `feat: ${esc(l.feat.name)}` : '',
+        (l.picks || []).map((p) => esc(p.name)).join(', '),
+        (l.expertise || []).length ? `expertise: ${l.expertise.map((k) => SKILL_LABEL[k] || k).join(', ')}` : '',
+        (l.spells || []).length ? `spells: ${l.spells.map((x) => esc(x.name)).join(', ')}` : '',
+      ].filter(Boolean).join(' · ')
+    return `<section><h3>Level by level</h3><ul class="lv-feats">${levels.map((l) => `<li><span class="lv-n">${l.level}</span><span>${line(l)}</span></li>`).join('')}</ul></section>`
+  }
+
+  // ---------- leveling up (the DM approves what's chosen)
+
+  function openLevelUp(c) {
+    const o = c.next
+    const s = c.sheet || {}
+    if (!o) return table().toast('Your DM hasn’t opened a level up for this character.')
+    const prev = levelups.find((l) => l.id === c.id)?.choice || {}
+    const d = {
+      how: prev.how || 'average',
+      roll: prev.how === 'roll' ? prev.hp - o.con : null,
+      subclass: prev.subclass || null,
+      asiMode: prev.feat ? 'feat' : prev.asi && Object.keys(prev.asi).length === 2 ? 'split' : 'two',
+      asi: prev.asi || {},
+      feat: prev.feat ? key(prev.feat) : '',
+      picks: prev.picks || [],
+      expertise: prev.expertise || [],
+      spells: (prev.spells || []).map(key),
+      q: '',
+    }
+    const hpOf = () => (d.how === 'average' ? Math.max(1, o.avgHp + o.con) : d.roll ? Math.max(1, d.roll + o.con) : null)
+    const subOpt = () => (o.subclass?.options || []).find((x) => x.name === d.subclass)
+    const choices = () => [...(o.choices || []), ...(subOpt()?.choices || [])]
+    const need = (ch) => Math.min(ch.count, ch.options.length)
+    const sp = o.spells
+    const spNeed = sp ? { c: Math.min(sp.cantrips, sp.options.filter((x) => !x.level).length), s: Math.min(sp.spells, sp.options.filter((x) => x.level > 0).length) } : { c: 0, s: 0 }
+    const spOf = (k) => sp?.options.find((x) => key(x) === k)
+
+    const body = modal(
+      `<form class="wiz lv" autocomplete="off">
+        <h2>${esc(c.name)}: level ${o.level}</h2>
+        <p class="muted small">${esc(o.className)} ${o.level}. Choose, then send it to your DM: nothing changes until they approve.</p>
+        <section class="lv-sec"><h3>Hit points <small>d${o.hitDie} ${signed(o.con)} Con</small></h3><div id="lv-hp"></div></section>
+        ${o.subclass ? `<section class="lv-sec"><h3>${esc(o.subclass.title)} <small>your path</small></h3><div id="lv-sub"></div></section>` : ''}
+        ${o.asi ? `<section class="lv-sec"><h3>Ability Score Improvement <small>or a feat</small></h3><div id="lv-asi"></div></section>` : ''}
+        <div id="lv-choices"></div>
+        ${o.expertise ? `<section class="lv-sec"><h3>Expertise <small>${o.expertise.count} skills</small></h3><div id="lv-ex"></div></section>` : ''}
+        ${sp && spNeed.c + spNeed.s ? `<section class="lv-sec"><h3>Spells <small>${[spNeed.c ? `${spNeed.c} cantrip${spNeed.c > 1 ? 's' : ''}` : '', spNeed.s ? `${spNeed.s} spell${spNeed.s > 1 ? 's' : ''} up to level ${sp.maxLevel}` : ''].filter(Boolean).join(' and ')}</small></h3>${sp.options.length > 14 ? '<input id="lv-q" placeholder="Find a spell…" />' : ''}<div id="lv-sp"></div></section>` : ''}
+        ${o.features.length ? `<section class="lv-sec"><h3>New at level ${o.level}</h3>${o.features.map((f) => `<details class="lv-read"><summary>${esc(f.name)}</summary><p>${esc(f.text)}</p></details>`).join('')}</section>` : ''}
+        <p class="error" id="lv-error"></p>
+        <div class="wiz-actions"><button type="button" class="ghost" id="lv-cancel">Cancel</button><button type="submit" class="gold">Send to the DM</button></div>
+      </form>`,
+      true,
+    )
+    const form = body.querySelector('form')
+    const check = (name, value, on, label, sub, disabled) =>
+      `<label class="lv-opt ${on ? 'on' : ''}"><input type="checkbox" name="${name}" value="${esc(value)}" ${on ? 'checked' : ''} ${disabled && !on ? 'disabled' : ''}/><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`
+
+    function hp() {
+      const h = hpOf()
+      $('lv-hp').innerHTML = `<div class="wiz-methods">
+        <label class="radio"><input type="radio" name="how" value="average" ${d.how === 'average' ? 'checked' : ''}/> Take the average: ${o.avgHp}</label>
+        <label class="radio"><input type="radio" name="how" value="roll" ${d.how === 'roll' ? 'checked' : ''}/> Roll a d${o.hitDie} ${d.how === 'roll' ? `<input type="number" name="roll" min="1" max="${o.hitDie}" value="${d.roll ?? ''}" style="display:inline-block;width:70px" /> <button type="button" class="small" id="lv-roll">🎲 Roll</button>` : ''}</label>
+      </div>${h ? `<p class="muted small">+${h} hit points → ${(s.hp?.max || 0) + h}</p>` : ''}`
+      $('lv-roll')?.addEventListener('click', () => ((d.roll = 1 + Math.floor(Math.random() * o.hitDie)), hp()))
+    }
+    function sub() {
+      if (!$('lv-sub')) return
+      $('lv-sub').innerHTML = o.subclass.options.map((x) => `<label class="lv-opt ${d.subclass === x.name ? 'on' : ''}"><input type="radio" name="subclass" value="${esc(x.name)}" ${d.subclass === x.name ? 'checked' : ''}/><span><b>${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></label>`).join('') || '<p class="muted small">Ask your DM: their 5etools lists no options.</p>'
+    }
+    function asi() {
+      if (!$('lv-asi')) return
+      const scores = ABILITIES.map((a) => `<option value="${a}">${ABILITY_NAME[a]} (${s.abilities?.[a] ?? 10})</option>`).join('')
+      const keys = Object.keys(d.asi)
+      let html = `<div class="wiz-methods">${[['two', '+2 to one score'], ['split', '+1 to two scores'], ['feat', 'A feat']].map(([m, l]) => `<label class="radio"><input type="radio" name="asiMode" value="${m}" ${d.asiMode === m ? 'checked' : ''}/> ${l}</label>`).join('')}</div>`
+      if (d.asiMode === 'two') html += `<select name="asi1"><option value="">Choose a score…</option>${scores}</select>`
+      else if (d.asiMode === 'split') html += `<div class="wiz-grid"><select name="asi1"><option value="">First score…</option>${scores}</select><select name="asi2"><option value="">Second score…</option>${scores}</select></div>`
+      else html += `<select name="feat"><option value="">Choose a feat…</option>${o.feats.map((f) => `<option value="${esc(key(f))}" ${d.feat === key(f) ? 'selected' : ''}>${esc(f.name)}${f.source ? ` (${esc(f.source)})` : ''}</option>`).join('')}</select>${d.feat ? `<p class="muted small">${esc(o.feats.find((f) => key(f) === d.feat)?.text || '')}</p>` : ''}`
+      $('lv-asi').innerHTML = html
+      if (form.asi1) form.asi1.value = keys[0] || ''
+      if (form.asi2) form.asi2.value = keys[1] || ''
+    }
+    function choicesHtml() {
+      $('lv-choices').innerHTML = choices()
+        .map((ch, i) => {
+          const picked = d.picks.filter((p) => p.feature === ch.feature)
+          const full = picked.length >= need(ch)
+          return `<section class="lv-sec"><h3>${esc(ch.feature)} <small>choose ${ch.count}</small></h3><div class="lv-opts">${ch.options.map((x) => check(`pick${i}`, key(x), picked.some((p) => key(p) === key(x)), esc(x.name), [x.prereq ? `Needs ${esc(x.prereq)}` : '', esc(x.text || '')].filter(Boolean).join(' — '), full)).join('') || '<p class="muted small">No options in your DM’s 5etools.</p>'}</div></section>`
+        })
+        .join('')
+    }
+    function ex() {
+      if (!$('lv-ex')) return
+      const full = d.expertise.length >= o.expertise.count
+      $('lv-ex').innerHTML = `<div class="lv-opts cols">${o.expertise.from.map((k) => check('ex', k, d.expertise.includes(k), esc(SKILL_LABEL[k] || k), '', full)).join('') || '<p class="muted small">No proficient skills.</p>'}</div>`
+    }
+    function spells() {
+      if (!$('lv-sp')) return
+      const q = d.q.toLowerCase()
+      const nc = d.spells.filter((k) => !spOf(k)?.level).length
+      const ns = d.spells.length - nc
+      const list = sp.options.filter((x) => (x.level ? spNeed.s : spNeed.c) && (!q || x.name.toLowerCase().includes(q) || d.spells.includes(key(x)))).slice(0, 120)
+      $('lv-sp').innerHTML = `<div class="lv-opts cols">${list.map((x) => check('sp', key(x), d.spells.includes(key(x)), esc(x.name), x.level ? `level ${x.level}` : 'cantrip', x.level ? ns >= spNeed.s : nc >= spNeed.c)).join('')}</div>`
+    }
+    const all = () => (hp(), sub(), asi(), choicesHtml(), ex(), spells())
+
+    form.addEventListener('change', (e) => {
+      const t = e.target
+      $('lv-error').textContent = ''
+      if (t.name === 'how') (d.how = t.value), hp()
+      else if (t.name === 'roll') (d.roll = Math.max(1, Math.min(o.hitDie, Number(t.value) || 1))), hp()
+      else if (t.name === 'subclass') (d.subclass = t.value), (d.picks = d.picks.filter((p) => choices().some((ch) => ch.feature === p.feature))), sub(), choicesHtml()
+      else if (t.name === 'asiMode') (d.asiMode = t.value), (d.asi = {}), (d.feat = ''), asi()
+      else if (t.name === 'asi1' || t.name === 'asi2') {
+        const a1 = form.asi1?.value
+        const a2 = form.asi2?.value
+        d.asi = d.asiMode === 'two' ? (a1 ? { [a1]: 2 } : {}) : a1 && a2 && a1 !== a2 ? { [a1]: 1, [a2]: 1 } : a1 ? { [a1]: 1 } : {}
+      } else if (t.name === 'feat') (d.feat = t.value), asi()
+      else if (t.name.startsWith('pick')) {
+        const ch = choices()[Number(t.name.slice(4))]
+        const x = ch.options.find((y) => key(y) === t.value)
+        d.picks = t.checked ? [...d.picks, { feature: ch.feature, name: x.name, source: x.source }] : d.picks.filter((p) => !(p.feature === ch.feature && key(p) === t.value))
+        choicesHtml()
+      } else if (t.name === 'ex') (d.expertise = t.checked ? [...d.expertise, t.value] : d.expertise.filter((k) => k !== t.value)), ex()
+      else if (t.name === 'sp') (d.spells = t.checked ? [...d.spells, t.value] : d.spells.filter((k) => k !== t.value)), spells()
+    })
+    form.addEventListener('input', (e) => e.target.id === 'lv-q' && ((d.q = e.target.value), spells()))
+    $('lv-cancel').onclick = closeModal
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      const hpGain = hpOf()
+      const problem =
+        hpGain == null ? 'Roll for hit points (or type your own roll).'
+        : o.subclass && !d.subclass ? `Choose your ${o.subclass.title.toLowerCase()}.`
+        : o.asi && (d.asiMode === 'feat' ? !d.feat : Object.values(d.asi).reduce((n, v) => n + v, 0) !== 2) ? (d.asiMode === 'feat' ? 'Choose a feat.' : d.asiMode === 'two' ? 'Choose a score for +2.' : 'Choose two different scores.')
+        : choices().find((ch) => d.picks.filter((p) => p.feature === ch.feature).length !== need(ch)) ? `Choose your ${choices().find((ch) => d.picks.filter((p) => p.feature === ch.feature).length !== need(ch)).feature}.`
+        : o.expertise && d.expertise.length !== Math.min(o.expertise.count, o.expertise.from.length) ? `Choose ${o.expertise.count} skills for expertise.`
+        : sp && (d.spells.filter((k) => !spOf(k)?.level).length !== spNeed.c || d.spells.filter((k) => spOf(k)?.level).length !== spNeed.s) ? 'Choose your new spells.'
+        : null
+      if (problem) return ($('lv-error').textContent = problem)
+      const ref = (k) => ({ name: k.split('|')[0], source: k.split('|').slice(1).join('|') })
+      const choice = {
+        hp: hpGain,
+        how: d.how,
+        ...(o.asi && d.asiMode !== 'feat' ? { asi: d.asi } : {}),
+        ...(o.asi && d.asiMode === 'feat' ? { feat: ref(d.feat) } : {}),
+        ...(d.subclass ? { subclass: d.subclass } : {}),
+        picks: d.picks,
+        expertise: d.expertise,
+        spells: d.spells.map(ref),
+      }
+      table().send({ t: 'levelup', id: c.id, choice })
+      closeModal()
+      table().toast(`Level ${o.level} is on the way to your DM.`)
+    }
+    all()
   }
 
   // ---------- building a character

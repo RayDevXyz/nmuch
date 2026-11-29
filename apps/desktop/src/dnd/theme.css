@@ -226,6 +226,8 @@
 .cs-portrait.empty span svg { color: var(--dnd-faint); }
 .cs-portrait:hover:not(:disabled), .cs-portrait.over { box-shadow: inset 0 0 0 3px #1a1510, inset 0 0 0 4px var(--dnd-gold), 0 8px 24px rgba(0, 0, 0, 0.35); }
 .cs-levelundo { margin-top: 4px; display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--dnd-ink-soft); font-family: var(--dnd-title); font-size: 9.5px; letter-spacing: 0.05em; cursor: pointer; text-decoration: underline dotted; }
+.cs-playerlevel { margin-top: 4px; display: flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--dnd-ink-soft); font-family: var(--dnd-title); font-size: 9.5px; letter-spacing: 0.05em; cursor: pointer; text-decoration: underline dotted; }
+.cs-playerlevel.on { color: #a8761f; text-decoration: none; font-weight: 600; }
 /* Level up */
 .fv-compendium.lu { width: min(760px, calc(100% - 40px)); }
 .lu-roll { width: 64px; height: 30px; text-align: center; background: #0e0b08; border: 1px solid var(--dnd-line); color: var(--dnd-text); font-family: var(--dnd-title); font-size: 14px; }
@@ -578,6 +580,10 @@ input.cs-stat-value:focus { outline: 1px solid var(--dnd-gold); }
 .sc-modal-card h2 { margin: 0; font-family: var(--dnd-title, serif); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: #e3c27a; font-size: 20px; }
 .sc-modal-x { position: absolute; right: 10px; top: 10px; }
 .sc-review-line { margin: 0; }
+.sc-levelup { margin: 0; display: grid; gap: 4px; }
+.sc-levelup div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 8px; padding: 3px 0; border-bottom: 1px solid #3d3324; }
+.sc-levelup dt { color: #b3a385; font-size: 13px; letter-spacing: 0.04em; }
+.sc-levelup dd { margin: 0; color: #e9dec6; }
 .sc-issues { padding: 6px 10px; border-left: 2px solid #c0573a; background: rgba(192, 87, 58, 0.1); }
 .sc-issues p { margin: 2px 0; display: flex; gap: 6px; align-items: baseline; color: #e9a58f; font-size: 14px; }
 .sc-ok { margin: 0; display: flex; gap: 6px; align-items: center; color: #8fb06a; }

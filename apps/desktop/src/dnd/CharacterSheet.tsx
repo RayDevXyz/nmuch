@@ -99,6 +99,15 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
                 <ArrowUpCircle size={13} /> Level up
               </button>
             )}
+            {editable && s.level < 20 && (
+              <button
+                className={`cs-playerlevel ${s.levelUpReady ? 'on' : ''}`}
+                title={s.levelUpReady ? 'The player may level up on the table site: click to close it' : 'Let the player level this character up on the table site (you approve what they choose)'}
+                onClick={() => update((x) => ({ ...x, levelUpReady: !x.levelUpReady }))}
+              >
+                {s.levelUpReady ? '✦ Player may level up' : 'Let the player level up'}
+              </button>
+            )}
             {editable && s.levels?.[s.levels.length - 1]?.level === s.level && (
               <button className="cs-levelundo" title={`Undo the level up to ${s.level}`} onClick={() => update(undoLevelUp)}>
                 <Undo2 size={11} /> Undo

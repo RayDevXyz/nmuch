@@ -1,11 +1,13 @@
-import { AlertTriangle, Check, Copy, Eye, EyeOff, Radio, ScrollText, Undo2, Unplug, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpCircle, Check, Copy, Eye, EyeOff, Radio, ScrollText, Undo2, Unplug, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast, useApp } from '../state/store'
 import { ABILITIES, ABILITY_NAME, mod, signed } from './fivee'
-import { getCampaignTable, getTable, setCampaignTable, setTable, useLive, type CharacterRules, type Live, type Submission } from './live'
-import { SKILLS } from './rules'
-import { approve, characterSources, checkSubmission, sheetFor } from './tableCharacters'
+import { getSheet, saveSheet } from './api'
+import { checkChoice, levelOptions, stepFrom, type LevelOptions } from './levelOptions'
+import { getCampaignTable, getTable, setCampaignTable, setTable, useLive, type CharacterRules, type Live, type LevelUpRequest, type Submission } from './live'
+import { applyLevelUp, SKILLS, type Sheet } from './rules'
+import { approve, characterSources, checkSubmission, loadParty, sheetFor } from './tableCharacters'
 
 /**
  * The table, seen from BrainWaves: going live (one room per campaign), what map players see,
@@ -252,6 +254,166 @@ function ReviewDialog({ live, campaignId, sub, close }: { live: Live; campaignId
           </button>
           <button className="sc-btn gold" disabled={busy || !rules} onClick={() => void yes()}>
             <Check size={13} /> Approve: add to the party
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** Level ups: let the party level up on the table site, and review what players chose. */
+export function LevelUpsSection({ live, campaignId }: { live: Live; campaignId: string }) {
+  const state = useLive(live)
+  const [open, setOpen] = useState<LevelUpRequest | null>(null)
+  const [party, setParty] = useState<{ id: string; name: string; sheet: Sheet | null }[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const refresh = () => void loadParty(campaignId).then((p) => setParty(p.map((c) => ({ id: c.id, name: c.name, sheet: c.sheet }))), () => setParty([]))
+  // Again when a character joins or levels up, and now and then (sheets change in BrainWaves).
+  useEffect(() => {
+    refresh()
+    const t = setInterval(refresh, 15000)
+    return () => clearInterval(t)
+  }, [campaignId, state.levelups.length, state.submissions.length])
+  const waiting = state.levelups.filter((l) => l.status === 'pending')
+  const heroes = (party ?? []).filter((c) => c.sheet && c.sheet.level < 20)
+  const ready = heroes.filter((c) => c.sheet!.levelUpReady)
+  if (state.status !== 'live' && waiting.length === 0) return null
+  // Everyone may level up on the table site (or nobody, again).
+  const letAll = async (on: boolean) => {
+    setBusy(true)
+    try {
+      for (const c of heroes) if (!!c.sheet!.levelUpReady !== on) await saveSheet(c.id, { ...c.sheet!, levelUpReady: on })
+      await live.pushParty()
+      toast(on ? 'Players can level up on the table site' : 'Level ups closed')
+      refresh()
+    } catch (e) {
+      toast(clean(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="sc-sec">
+      <h3>
+        <ArrowUpCircle size={13} /> Level ups {waiting.length > 0 && <b className="sc-badge">{waiting.length}</b>}
+      </h3>
+      <p className="sc-hint">
+        {ready.length ? `${ready.map((c) => c.name).join(', ')} may level up on the table site: players choose hit points, features, spells, and send it to you.` : 'Let players level up their characters themselves on the table site; you approve what they choose. (Or level a character up from its sheet.)'}
+      </p>
+      <div className="sc-row">
+        {heroes.length > 0 && ready.length < heroes.length && (
+          <button className="sc-btn gold" disabled={busy} onClick={() => void letAll(true)}>
+            <ArrowUpCircle size={13} /> Let the party level up
+          </button>
+        )}
+        {ready.length > 0 && (
+          <button className="sc-btn" disabled={busy} onClick={() => void letAll(false)}>
+            Close level ups
+          </button>
+        )}
+      </div>
+      {waiting.map((l) => (
+        <button key={l.id} className="sc-sub" onClick={() => setOpen(l)}>
+          <b>
+            {l.name} → level {l.level}
+          </b>
+          <span>chosen by {l.player || 'a player'}</span>
+        </button>
+      ))}
+      {open && <LevelUpReview live={live} req={open} close={() => setOpen(null)} />}
+    </section>
+  )
+}
+
+function LevelUpReview({ live, req, close }: { live: Live; req: LevelUpRequest; close: () => void }) {
+  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [opts, setOpts] = useState<LevelOptions | null>(null)
+  const [issues, setIssues] = useState<string[] | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    void getSheet(req.id).then(async (s) => {
+      setSheet(s)
+      if (s.level + 1 !== req.level) return setIssues([`The character is level ${s.level} now: this was chosen for level ${req.level}.`])
+      const o = await levelOptions(s, req.choice.subclass)
+      setOpts(o)
+      setIssues(checkChoice(o, req.choice))
+    }, (e) => setIssues([clean(e)]))
+  }, [req])
+  const c = req.choice
+  const yes = async () => {
+    if (!sheet || !opts) return
+    setBusy(true)
+    try {
+      await saveSheet(req.id, applyLevelUp(sheet, stepFrom(opts, c)))
+      live.reviewLevelUp(req.id, true, note)
+      toast(`${req.name} is level ${req.level}`)
+      close()
+    } catch (e) {
+      toast(clean(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const no = () => {
+    if (!note.trim()) return toast('Tell the player what to change.')
+    live.reviewLevelUp(req.id, false, note.trim())
+    toast(`Sent back to ${req.player || 'the player'}`)
+    close()
+  }
+  const asi = Object.entries(c.asi ?? {}).filter(([, n]) => n)
+  const lines: [string, string][] = [
+    ['Hit points', `+${c.hp} (${c.how === 'roll' ? 'rolled' : 'the average'})`],
+    ...(c.subclass ? [[opts?.subclass?.title ?? 'Subclass', c.subclass] as [string, string]] : []),
+    ...(asi.length ? [['Ability scores', asi.map(([a, n]) => `${ABILITY_NAME[a as keyof typeof ABILITY_NAME]} +${n}`).join(', ')] as [string, string]] : []),
+    ...(c.feat ? [['Feat', c.feat.name] as [string, string]] : []),
+    ...[...new Set((c.picks ?? []).map((p) => p.feature))].map((f) => [f, (c.picks ?? []).filter((p) => p.feature === f).map((p) => p.name).join(', ')] as [string, string]),
+    ...(c.expertise?.length ? [['Expertise', c.expertise.map((k) => SKILLS.find((x) => x[0] === k)?.[1] ?? k).join(', ')] as [string, string]] : []),
+    ...(c.spells?.length ? [['Spells', c.spells.map((x) => x.name).join(', ')] as [string, string]] : []),
+  ]
+  return createPortal(
+    <div className="sc-modal" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="sc-modal-card dnd-theme" onKeyDown={(e) => (e.stopPropagation(), e.key === 'Escape' && close())}>
+        <button className="sc-icon sc-modal-x" aria-label="Close" onClick={close}>
+          <X size={15} />
+        </button>
+        <h2>
+          {req.name} → level {req.level}
+        </h2>
+        <p className="sc-hint">
+          Chosen by <b>{req.player || 'a player'}</b> on the table site · {new Date(req.at).toLocaleString()}
+        </p>
+        {issues === null ? (
+          <p className="sc-hint">Checking against the class…</p>
+        ) : issues.length ? (
+          <div className="sc-issues">
+            {issues.map((i) => (
+              <p key={i}>
+                <AlertTriangle size={13} /> {i}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="sc-ok">
+            <Check size={13} /> Everything the level asks for, within the rules.
+          </p>
+        )}
+        <dl className="sc-levelup">
+          {lines.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <textarea className="sc-input sc-note" rows={3} placeholder="A note for the player (needed to send it back)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="sc-row sc-review-actions">
+          <button className="sc-btn" disabled={busy} onClick={no}>
+            <Undo2 size={13} /> Send back
+          </button>
+          <button className="sc-btn gold" disabled={busy || !opts || !sheet} onClick={() => void yes()}>
+            <Check size={13} /> Approve: level up
           </button>
         </div>
       </div>

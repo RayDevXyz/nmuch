@@ -28,6 +28,12 @@ The table site is the players' **hub**: four tabs, **Table** (the battle map), *
 **Compendium** and **Characters**. See [The players' hub](#the-players-hub) below.
 - See their character's hit points, the initiative order, and who else is at the table.
 
+The hub looks like an old book: parchment pages with ink and red headings in a leather cover.
+On a phone the tabs sit at the bottom: **Map** (the whole screen, with its tools above the
+tabs), **Character** (opens on the player's own sheet, with its picture), **Party** (dice,
+initiative and who's on the map, which sit beside the map on a bigger screen), **Journal** and
+**Compendium**. Reading pages show one at a time, with a back bar at the top.
+
 They can't see hidden tokens, creatures standing in the fog, monsters' hit points (only
 *bloodied* or *down*), your notes, or anything else in BrainWaves. BrainWaves decides what to
 send, so nothing hidden reaches the server.
@@ -209,6 +215,7 @@ you) and what it is:
 | Expedition log | Expedition logs, newest first |
 | Story so far | The story so far, at the top |
 | Page | Handouts & pages |
+| Shown at the table | Shown at the table (pages you put on [the screen](#the-tables-screen)) |
 
 The page goes as it is at that moment: publish it again after you edit it (**Update on the
 table**), or **Unpublish** it. Links to other pages show as their titles, 5e cards open in the
@@ -217,6 +224,41 @@ Players see new pages arrive while they're on the site, with a dot on the Journa
 
 **Characters.** Each player sees only their own characters (built and approved as above), as a
 read-only sheet. You keep the sheet in BrainWaves; changes show up within a few seconds.
+
+## The table's screen
+
+A TV or a second monitor at the table that everyone looks at: show an NPC's portrait, a place, a
+letter, or let the campaign's pictures drift by with rain or falling leaves over them. Open it with
+**Table screen** on the campaign's page, or **⋯ → Show on the table's screen** on any page.
+
+**Where it shows.** Use one of these, or both at once (they always show the same thing):
+
+- **Popup window**: a window of BrainWaves' own. Drag it to the second monitor, or to a TV on HDMI or
+  screen mirroring (AirPlay, Miracast), then double-click it or press **F** for full screen.
+- **Cast to a TV**: the table server's TV page, `http://<table>/screen/<room>`. In Chrome and Edge,
+  **Cast** offers your Chromecast or smart TV right away. On any other TV, open the address shown
+  in its browser (it has a copy button), then press **OK** or click for full screen. The TV page
+  stays awake, hides the pointer, and reconnects by itself. A TV that joins late shows what's on
+  now. Players' phones never see this page; it shows only what you put on it.
+
+**What it shows.**
+
+- **A page as a slide**: its title, what it is (a character, a location, a faction…), short
+  facts from its database row (a hero's race, class and level), its first picture (a hero's
+  portrait first) and its text, on parchment. Long pages scroll slowly by themselves. With **Put
+  shown pages in the players' journal** on, it is also published under **Shown at the table**, so
+  players can read it again later.
+- **Screensaver**: every picture in the campaign (images in its pages, pictures on its maps and
+  canvases, its heroes' portraits), one after another, slowly panning and zooming, with the
+  page's name as a caption. Choose 6 to 40 seconds a picture.
+- **Blank**: the campaign's name on dark leather, for between scenes.
+
+**Weather** goes over whatever is showing, on both outputs: rain, a thunderstorm with lightning,
+snow, a blizzard, falling leaves, blossoms, embers, fireflies, fog, a sandstorm, ashfall, magic
+sparkles, underwater bubbles or a meteor shower. **Strength** sets how much. Changing the
+weather never interrupts the slide or picture showing.
+
+The preview in the dialog is the screen itself, scaled down.
 
 ## 5. Reaching the table from outside your home
 
@@ -280,6 +322,8 @@ campaign page             ── rules, party sheets ─────────
 ### The protocol
 
 JSON messages over the WebSocket `/ws/<code>?key=<DM key or empty>&name=<name>&pid=<browser id>`.
+The TV page (`/screen/<code>`) connects with `?screen=1`: it only listens, gets `welcome` (with the
+stored `screen`) and `screen`, and doesn't count as a player.
 
 | From | Message | |
 | --- | --- | --- |
@@ -289,6 +333,7 @@ JSON messages over the WebSocket `/ws/<code>?key=<DM key or empty>&name=<name>&p
 | DM | `{t:"rules", rules}` | The character rules, with the options players choose from. |
 | DM | `{t:"party", party}` | The campaign's characters and their sheets; each player sees which are theirs (`mine`). |
 | DM | `{t:"review", id, approve, note, characterId?}` | Approve a submission (BrainWaves made `characterId`) or send it back. |
+| DM | `{t:"screen", screen}` | What the TV page shows: `{mode: "blank"\|"slide"\|"saver", title, slide, saver, effect}`; pictures as `{hash}` (sent as `image` first). Stored, sent to screens only. |
 | player | `{t:"submit", id?, character}` | Submit a character, or resubmit one that's waiting or was sent back. |
 | player | `{t:"withdraw", id}` | Take back a submission that isn't approved yet. |
 | player | `{t:"claim", token}` | "This one's me" (player characters only). |

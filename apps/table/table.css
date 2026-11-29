@@ -138,6 +138,8 @@ button.char:hover { border-color: var(--gold); }
 .wiz-actions .gold { padding: 0 18px; }
 
 .sheet-head p { margin: 0; color: var(--muted); }
+.sheet-head.with-portrait { display: grid; grid-template-columns: 88px 1fr; column-gap: 14px; align-items: center; }
+.sheet-head.with-portrait .sheet-portrait { grid-row: span 2; width: 88px; height: 88px; object-fit: cover; border: 1px solid var(--line, #4a3e2d); box-shadow: inset 0 0 0 2px #000; }
 .sheet-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 14px; }
 .sheet-stats div, .sheet-abilities div { display: flex; flex-direction: column; align-items: center; padding: 7px 4px; border: 1px solid #3a3022; background: #1b1611; text-align: center; }
 .sheet-stats small, .sheet-abilities small { font-family: var(--title); font-size: 9.5px; letter-spacing: .08em; color: var(--gold); text-transform: uppercase; }
@@ -268,3 +270,137 @@ button.char:hover { border-color: var(--gold); }
   .hub-back { display: inline-block; }
   .jp-body { font-size: 17px; }
 }
+
+/* ================================================================ the book
+   The hub as an old book: dark leather around, parchment pages to read on (the sheet, the
+   journal, the compendium, the party), ink and red rubrics, a drop cap, gilt rules. */
+:root {
+  --paper: #efe1bf; --paper-2: #e2cc9c; --ink: #2b1d12; --ink-soft: #5b4531; --ink-faint: #806a4d;
+  --rubric: #8f2a18; --rubric-2: #6e1f12; --rule: #b39467;
+  --leather: #2a1a10; --leather-2: #3a2416; --gilt: #c9a45c;
+}
+.mobile-only { display: none !important; }
+
+/* The cover around the pages: leather, with a gilt rule. */
+.hub-view {
+  background:
+    radial-gradient(1200px 600px at 50% -20%, rgba(201, 164, 92, .10), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, .05) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, var(--leather-2), var(--leather));
+}
+
+/* The pages: parchment, darker at the edges as old paper is. */
+.hub-list, .hub-read, .modal-card, #table.view-party .side {
+  --text: var(--ink); --muted: var(--ink-soft); --faint: var(--ink-faint);
+  --gold: var(--rubric); --gold-2: var(--rubric-2); --line: var(--rule);
+  color: var(--ink);
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(122, 82, 36, .28) 100%),
+    radial-gradient(circle at 18% 22%, rgba(150, 105, 50, .05) 0 6%, transparent 7.5%),
+    radial-gradient(circle at 78% 64%, rgba(150, 105, 50, .04) 0 9%, transparent 11%),
+    linear-gradient(180deg, var(--paper), var(--paper-2));
+  border: 1px solid #8c7048;
+  box-shadow: inset 0 0 0 6px rgba(239, 225, 191, .5), inset 0 0 0 7px rgba(143, 42, 24, .25), 0 14px 36px rgba(0, 0, 0, .55);
+}
+/* The list is the left page, the reading the right: a spine shadow between them. */
+.hub-split { gap: 0; }
+.hub-list { border-right: 0; box-shadow: inset -18px 0 22px -18px rgba(60, 35, 10, .45), inset 0 0 0 6px rgba(239, 225, 191, .5), 0 14px 36px rgba(0, 0, 0, .55); }
+.hub-read { border-left: 1px solid rgba(90, 60, 25, .35); box-shadow: inset 18px 0 22px -18px rgba(60, 35, 10, .45), inset 0 0 0 6px rgba(239, 225, 191, .5), 0 14px 36px rgba(0, 0, 0, .55); }
+
+/* Ink on the page */
+.hub-list h3, .hub-read h3, #char-sheet .sheet h3, .modal h3 { color: var(--rubric); border-bottom-color: var(--rule); }
+.jp h2, .fv-card h2, .sheet h2, .modal h2 { color: var(--ink); }
+.jp header, .fv-card header { position: relative; border-bottom: 1px solid var(--rule); }
+.jp header::after, .fv-card header::after { content: '❦'; position: absolute; left: 50%; bottom: -0.72em; transform: translateX(-50%); padding: 0 8px; background: var(--paper); color: var(--rubric); font-size: 14px; }
+.jp-body, .fv-body { color: var(--ink); }
+.jp-body h1, .jp-body h2, .jp-body h3, .jp-body ul, .jp-body ol, .jp-body table, .jp-body blockquote { clear: both; }
+.jp-body > p:first-of-type::first-letter { float: left; margin: 4px 8px 0 0; font-family: var(--title); font-size: 3.4em; line-height: .82; color: var(--rubric); }
+.jp-body a, .fv-link, #char-sheet a, button.link { color: var(--rubric-2); }
+.jp-body blockquote, .fv-inset { background: rgba(143, 42, 24, .05); border-color: var(--rule); color: var(--ink-soft); }
+.jp-body [data-type="callout"], .jp-body .callout { background: rgba(122, 82, 36, .08); border-color: var(--rule); }
+.jp-body pre { background: rgba(43, 29, 18, .06); border-color: var(--rule); }
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .jl-item:hover, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .jl-item.on, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .comp-results button:hover, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .comp-results button.on { background: rgba(122, 82, 36, .10); border-color: var(--rule); }
+.jl-item.on { box-shadow: inset 3px 0 0 var(--rubric); }
+.jl-title { color: var(--ink); }
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .hub-search, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz input:not([type]), :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz input[type=number], :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz select, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz textarea, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .dice-expr input {
+  background: rgba(255, 250, 235, .55); border: 0; border-bottom: 1px solid var(--ink-soft); color: var(--ink);
+}
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .hub-search:focus, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz input:focus, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz select:focus, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .wiz textarea:focus, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .dice-expr input:focus { border-bottom-color: var(--rubric); }
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .chip, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .char, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .ab, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .sheet-stats div, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .sheet-abilities div, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .claim, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .dice-row button, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .pb button, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) button.small, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) button.ghost {
+  background: rgba(255, 250, 235, .35); border-color: var(--rule); color: var(--ink);
+}
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .chip.on, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .char.mine, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) #chars .char.on, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .claim.mine { border-color: var(--rubric); background: rgba(143, 42, 24, .08); box-shadow: inset 3px 0 0 var(--rubric); }
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .sheet-stats b, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .sheet-abilities b, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .char b, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .ab-total b, :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .rolls b { color: var(--rubric-2); }
+.sheet-list li { border-bottom-color: rgba(90, 60, 25, .25); }
+.sheet-list li.prof { color: var(--ink); }
+.sheet-head.with-portrait .sheet-portrait { border: 1px solid #6b5534; box-shadow: 0 0 0 4px var(--paper), 0 0 0 5px var(--rule), 0 6px 14px rgba(60, 35, 10, .35); }
+:is(.hub-list, .hub-read, .modal-card, #table.view-party .side) .rolls li { border-bottom-color: rgba(90, 60, 25, .25); }
+.fv-table th, .fv-table td, .jp-body th, .jp-body td { border-color: rgba(90, 60, 25, .35); }
+.modal-close { color: var(--ink-soft); }
+.hub-empty p, .jp-empty p { color: var(--ink-soft); }
+.hub-empty { color: rgba(239, 225, 191, .5); }
+.hub-empty p { color: rgba(239, 225, 191, .75); }
+
+/* The cover's own lettering */
+.bar { background: linear-gradient(180deg, rgba(58, 36, 22, .96), rgba(42, 26, 16, .96)); border-color: #6b4a2c; box-shadow: inset 0 0 0 3px #1c110a, inset 0 0 0 4px rgba(201, 164, 92, .45); }
+.room { color: var(--gilt); text-shadow: 0 1px 0 #000; }
+.hub-tabs button.on { background: linear-gradient(180deg, var(--paper), var(--paper-2)); color: var(--ink); border-color: #8c7048; box-shadow: inset 0 -2px 0 var(--rubric); }
+
+/* ---------------------------------------------------------------- the book in your hand (phones) */
+@media (max-width: 760px) {
+  .mobile-only { display: inline-flex !important; }
+  /* The cover's title band at the top */
+  .bar { top: 0; left: 0; right: 0; padding: calc(6px + env(safe-area-inset-top)) 14px 6px; border: 0; border-bottom: 1px solid #6b4a2c; flex-wrap: nowrap; row-gap: 0; }
+  .room { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .bar .grow { display: none; }
+  /* The tabs: a leather band at the bottom, the open one a parchment bookmark */
+  .hub-tabs {
+    position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; order: 0; width: auto; margin: 0; gap: 2px;
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, var(--leather-2), var(--leather));
+    border-top: 1px solid #6b4a2c; box-shadow: 0 -1px 0 rgba(201, 164, 92, .35), 0 -10px 24px rgba(0, 0, 0, .45);
+  }
+  .hub-tabs button { flex: 1; min-width: 0; height: 54px; padding: 0 2px; gap: 1px; flex-direction: column; justify-content: center; border-radius: 0; color: #cdb48a; font-size: 9px; letter-spacing: .02em; overflow: hidden; white-space: nowrap; }
+  .hub-tabs button span { font-size: 19px; filter: saturate(.7); }
+  .hub-tabs button.on { margin-top: -10px; height: 64px; box-shadow: inset 0 3px 0 var(--rubric), 0 -4px 12px rgba(0, 0, 0, .35); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 88%, 0 100%); }
+  .hub-tabs .dot { top: 6px; right: calc(50% - 18px); }
+  /* The pages: one at a time, edge to edge, above the band */
+  .hub-view { padding: calc(44px + env(safe-area-inset-top)) 0 calc(66px + env(safe-area-inset-bottom)); }
+  .hub-split { height: 100%; }
+  .hub-list, .hub-read { border: 0; box-shadow: inset 0 0 40px rgba(122, 82, 36, .35); }
+  .hub-read { padding: 18px 18px 28px; }
+  .hub-back { position: sticky; top: -18px; z-index: 2; margin: -18px -18px 10px; width: calc(100% + 36px); height: 40px; text-align: left; padding: 0 16px; border: 0; border-bottom: 1px solid var(--rule); background: rgba(239, 225, 191, .94); color: var(--rubric-2); font-size: 12px; }
+  .jp-body, .fv-body { font-size: 18px; line-height: 1.6; }
+  /* The map: the whole page, its tools a row above the band */
+  #map { touch-action: none; }
+  .tools { top: auto; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); flex-direction: row; gap: 3px; padding: 3px; background: rgba(42, 26, 16, .9); border: 1px solid #6b4a2c; box-shadow: 0 8px 20px rgba(0, 0, 0, .45); }
+  .tools button { width: 62px; height: 48px; border-color: #5a3d24; background: transparent; color: #cdb48a; }
+  .tools button.active { background: linear-gradient(180deg, var(--paper), var(--paper-2)); color: var(--ink); border-color: #8c7048; }
+  #table.view-table .side { display: none; }
+  .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  /* The party page: dice, initiative and who's on the map, on parchment */
+  #table.view-party .side {
+    display: flex !important; position: fixed; z-index: 5; inset: auto; top: calc(44px + env(safe-area-inset-top)); bottom: calc(66px + env(safe-area-inset-bottom)); left: 0; right: 0;
+    width: auto; height: auto; padding: 14px; gap: 14px; border: 0; overflow-y: auto; box-shadow: inset 0 0 40px rgba(122, 82, 36, .35);
+  }
+  #table.view-party .panel { padding: 0; background: none; border: 0; box-shadow: none; }
+  #table.view-party .panel h2 { color: var(--rubric); border-bottom-color: var(--rule); font-size: 13px; }
+  #table.view-party .dice-row button { height: 44px; font-size: 14px; }
+  #table.view-party .dice-expr input, #table.view-party .dice-expr button { height: 42px; }
+  #table.view-party .rolls { max-height: none; }
+  #table.view-party .rolls .detail { color: var(--ink-faint); }
+  .sheet-stats, .sheet-abilities { grid-template-columns: repeat(3, 1fr); }
+  .sheet-head.with-portrait { grid-template-columns: 72px 1fr; }
+  .sheet-head.with-portrait .sheet-portrait { width: 72px; height: 72px; }
+  .modal { padding: 0; align-items: end; }
+  .modal-card { width: 100%; max-height: 92vh; border-radius: 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); }
+}
+
+/* Reading about a race, class or background in the character builder */
+.wiz-more { margin-left: 6px; color: var(--gold-2); font-style: normal; text-decoration: underline dotted; white-space: nowrap; }
+.wiz-read { grid-column: 1 / -1; max-height: 46vh; overflow-y: auto; margin: 8px 0 2px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--gold); background: rgba(255, 250, 235, .45); font-family: var(--body); font-size: 15.5px; letter-spacing: 0; text-transform: none; color: var(--text); }
+.wiz-read h2 { font-size: 20px; }
+.wiz-read h4 { margin: 0 0 6px; font-family: var(--title); font-weight: 500; color: var(--gold-2); }
+.wiz-read p { margin: 0 0 8px; }
+.wiz-read .fv-card header::after { background: #ece0c2; }
+.wiz-read [data-back] { margin-bottom: 8px; }

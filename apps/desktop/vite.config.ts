@@ -21,5 +21,7 @@ export default defineConfig({
     target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari13',
     minify: !process.env.TAURI_ENV_DEBUG ? 'esbuild' : false,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    // The app, and the table's screen (a popup window the DM puts on a TV).
+    rollupOptions: { input: { main: 'index.html', screen: 'screen.html' } },
   },
 })

@@ -114,6 +114,8 @@ struct Saved {
     compendium: Value,
     /// Published journal pages, without their content: `{ id, title, icon, kind, published, updated }`.
     journal: Vec<Value>,
+    /// What the DM shows on the table's screen (a TV): `{ mode, title, slide, saver, effect }`.
+    screen: Value,
 }
 
 struct Room {
@@ -125,6 +127,8 @@ struct Room {
 
 struct Conn {
     dm: bool,
+    /// The table's screen (a TV): it only shows what the DM shares, and isn't a player.
+    screen: bool,
     /// The player's browser id (players only; none for an old page).
     pid: Option<String>,
     name: String,
@@ -215,6 +219,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/join/{code}", get(page))
+        .route("/screen/{code}", get(screen_page))
         .route("/assets/{file}", get(asset))
         .route("/health", get(|| async { "ok" }))
         .route("/api/rooms", post(create_room))
@@ -248,8 +253,16 @@ async fn page() -> Html<&'static str> {
     Html(include_str!("../../../apps/table/index.html"))
 }
 
+async fn screen_page() -> Html<&'static str> {
+    Html(include_str!("../../../apps/table/screen.html"))
+}
+
 async fn asset(Path(file): Path<String>) -> Response {
     let (body, mime): (&'static [u8], &str) = match file.as_str() {
+        "screen.js" => (include_bytes!("../../../apps/table/screen.js"), "text/javascript; charset=utf-8"),
+        "screen-view.js" => (include_bytes!("../../../apps/table/screen-view.js"), "text/javascript; charset=utf-8"),
+        "effects.js" => (include_bytes!("../../../apps/table/effects.js"), "text/javascript; charset=utf-8"),
+        "screen.css" => (include_bytes!("../../../apps/table/screen.css"), "text/css; charset=utf-8"),
         "table.js" => (include_bytes!("../../../apps/table/table.js"), "text/javascript; charset=utf-8"),
         "characters.js" => (include_bytes!("../../../apps/table/characters.js"), "text/javascript; charset=utf-8"),
         "hub.js" => (include_bytes!("../../../apps/table/hub.js"), "text/javascript; charset=utf-8"),
@@ -464,7 +477,7 @@ async fn put_page(State(s): State<AppState>, headers: HeaderMap, Path((code, id)
         return (StatusCode::BAD_REQUEST, "bad page id").into_response();
     }
     let kind = match body.kind.as_str() {
-        "log" | "story" => body.kind.clone(),
+        "log" | "story" | "shown" => body.kind.clone(),
         _ => "page".to_string(),
     };
     let title: String = body.title.trim().chars().take(200).collect();
@@ -545,6 +558,8 @@ struct Join {
     key: String,
     name: String,
     pid: String,
+    /// `1`: the table's screen (a TV), not a player.
+    screen: String,
 }
 
 async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query<Join>, up: WebSocketUpgrade) -> Response {
@@ -558,11 +573,12 @@ async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query
     let name: String = if dm { "Dungeon Master".into() } else { q.name.trim().chars().take(40).collect() };
     let name = if name.is_empty() { "Adventurer".to_string() } else { name };
     let pid = (!dm && valid_pid(&q.pid)).then(|| q.pid.clone());
+    let screen = !dm && q.screen == "1";
     up.max_message_size(if dm { MAX_IMAGE + (4 << 20) } else { MAX_PLAYER_MSG })
-        .on_upgrade(move |socket| session(s, code, dm, pid, name, socket))
+        .on_upgrade(move |socket| session(s, code, dm, screen, pid, name, socket))
 }
 
-async fn session(s: AppState, code: String, dm: bool, pid: Option<String>, name: String, socket: WebSocket) {
+async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<String>, name: String, socket: WebSocket) {
     let id = s.0.next_conn.fetch_add(1, Ordering::Relaxed);
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
@@ -578,7 +594,7 @@ async fn session(s: AppState, code: String, dm: bool, pid: Option<String>, name:
         let mut rooms = s.0.rooms.lock().unwrap();
         let Some(room) = rooms.get_mut(&code) else { return };
         let color = COLORS[(id as usize) % COLORS.len()].to_string();
-        room.conns.insert(id, Conn { dm, pid: pid.clone(), name: name.clone(), claim: None, color: color.clone(), tx: tx.clone(), window: (0, 0) });
+        room.conns.insert(id, Conn { dm, screen, pid: if screen { None } else { pid.clone() }, name: name.clone(), claim: None, color: color.clone(), tx: tx.clone(), window: (0, 0) });
         let welcome = json!({
             "t": "welcome",
             "you": { "id": id, "dm": dm, "name": name, "color": color },
@@ -592,6 +608,7 @@ async fn session(s: AppState, code: String, dm: bool, pid: Option<String>, name:
             "compendium": room.saved.compendium,
             "journal": room.saved.journal,
             "submissions": if dm { open_submissions(room) } else { mine(room, pid.as_deref()) },
+            "screen": room.saved.screen,
         });
         let _ = tx.send(welcome.to_string());
         broadcast_players(room);
@@ -638,7 +655,7 @@ fn broadcast_players(room: &Room) {
     let players: Vec<Value> = room
         .conns
         .iter()
-        .filter(|(_, c)| !c.dm)
+        .filter(|(_, c)| !c.dm && !c.screen)
         .map(|(id, c)| json!({ "id": id, "name": c.name, "claim": c.claim, "color": c.color }))
         .collect();
     send_all(room, &json!({ "t": "players", "players": players }), |_| true);
@@ -714,6 +731,10 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
     let Some(room) = rooms.get_mut(code) else { return };
     let Some(conn) = room.conns.get_mut(&id) else { return };
     let dm = conn.dm;
+    // The screen only listens.
+    if conn.screen {
+        return;
+    }
 
     // Players get 20 messages a second; enough to draw, not enough to flood.
     if !dm {
@@ -752,6 +773,15 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             }
             send_all(room, &json!({ "t": "scene", "scene": scene }), |c| !c.dm);
             broadcast_players(room);
+        }
+        (true, "screen") => {
+            let screen = v["screen"].clone();
+            if !screen.is_object() || screen.to_string().len() > MAX_SCENE {
+                return reply(room, json!({ "t": "error", "message": "screen too large or not an object" }));
+            }
+            room.saved.screen = screen.clone();
+            room.dirty = true;
+            send_all(room, &json!({ "t": "screen", "screen": screen }), |c| c.screen);
         }
         (true, "image") => {
             let (Some(hash), Some(data)) = (v["hash"].as_str(), v["data"].as_str()) else { return };

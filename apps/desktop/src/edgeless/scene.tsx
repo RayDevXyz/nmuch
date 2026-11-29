@@ -224,7 +224,7 @@ function TokenView({ t, selected, picture }: { t: TokenEl; selected: boolean; pi
 
 // ---------- placing tokens
 
-export type Pick = { name: string; page?: string; player?: boolean; hp?: number; maxHp?: number; ac?: number; cells: number; color?: string; art?: string }
+export type Pick = { name: string; page?: string; player?: boolean; hp?: number; maxHp?: number; ac?: number; cells: number; color?: string; art?: string; portrait?: string }
 
 const SIZE_CELLS: Record<string, number> = { T: 1, S: 1, M: 1, L: 2, H: 3, G: 4 }
 
@@ -260,7 +260,7 @@ export function TokenPicker({ at, onPick, onClose }: { at: { sx: number; sy: num
   }, [q, tab])
   const pickCharacter = async (id: string, title: string) => {
     const s = await getSheet(id).catch(() => null)
-    onPick({ name: title || 'Hero', page: id, player: true, hp: s?.hp.current, maxHp: s?.hp.max, ac: s?.ac, cells: 1 })
+    onPick({ name: title || 'Hero', page: id, player: true, hp: s?.hp.current, maxHp: s?.hp.max, ac: s?.ac, cells: 1, portrait: s?.portrait })
   }
   return (
     <div className="sc-picker" style={{ left: at.sx, top: at.sy }} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => (e.stopPropagation(), e.key === 'Escape' && onClose())}>

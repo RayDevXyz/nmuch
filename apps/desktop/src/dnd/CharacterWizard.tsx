@@ -6,6 +6,7 @@ import { getState, toast } from '../state/store'
 import { createCharacter, refreshRoles } from './api'
 import { ABILITIES, ABILITY_NAME, entries, mod, signed, type Ability, type Entry, type Raw } from './fivee'
 import { asi } from './Statblock'
+import { Entries, plainText } from './render'
 import { backgroundSkills, buildSheet, classSkillChoice, POINT_COST, racialBonuses, SKILLS, STANDARD_ARRAY } from './rules'
 
 /** "New character": a short guided form, then the sheet does the rest. */
@@ -102,11 +103,12 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
           </section>
           <section className="cw-step">
             <h3>II · Race</h3>
-            <Choice list={races.list} value={race} onChange={setRace} detail={(r) => [asi(r.ability ?? []), r.speed ? `speed ${typeof r.speed === 'number' ? r.speed : r.speed.walk} ft.` : '', r.darkvision ? `darkvision ${r.darkvision} ft.` : ''].filter(Boolean).join(' · ')} />
+            <Choice kind="race" list={races.list} value={race} onChange={setRace} detail={(r) => [asi(r.ability ?? []), r.speed ? `speed ${typeof r.speed === 'number' ? r.speed : r.speed.walk} ft.` : '', r.darkvision ? `darkvision ${r.darkvision} ft.` : ''].filter(Boolean).join(' · ')} />
           </section>
           <section className="cw-step">
             <h3>III · Class</h3>
             <Choice
+              kind="class"
               list={classes.list}
               value={cls}
               onChange={(c) => (setCls(c), setSkills([]))}
@@ -115,7 +117,7 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
           </section>
           <section className="cw-step">
             <h3>IV · Background</h3>
-            <Choice list={backgrounds.list} value={bg} onChange={setBg} detail={(b) => (backgroundSkills(b).length ? `skills: ${backgroundSkills(b).join(', ')}` : '')} />
+            <Choice kind="background" list={backgrounds.list} value={bg} onChange={setBg} detail={(b) => (backgroundSkills(b).length ? `skills: ${backgroundSkills(b).join(', ')}` : '')} />
           </section>
           <section className="cw-step">
             <h3>V · Ability scores</h3>
@@ -203,8 +205,9 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
   )
 }
 
-function Choice({ list, value, onChange, detail }: { list: Entry[] | null; value: Entry | null; onChange: (e: Entry | null) => void; detail: (r: Raw) => string }) {
+function Choice({ list, value, onChange, detail, kind }: { list: Entry[] | null; value: Entry | null; onChange: (e: Entry | null) => void; detail: (r: Raw) => string; kind: 'race' | 'class' | 'background' }) {
   const [q, setQ] = useState('')
+  const [more, setMore] = useState(false)
   const shown = useMemo(() => (list ?? []).filter((e) => e.name.toLowerCase().includes(q.toLowerCase())).slice(0, 80), [list, q])
   if (list === null) return <div className="cs-empty">Loading from 5etools…</div>
   if (list.length === 0) return <div className="cs-empty">Nothing found in your 5etools.</div>
@@ -219,9 +222,76 @@ function Choice({ list, value, onChange, detail }: { list: Entry[] | null; value
           </button>
         ))}
       </div>
-      {value && <div className="cw-detail">{detail(value.raw) || value.name}</div>}
+      {value && (
+        <div className="cw-detail">
+          {detail(value.raw) || value.name}
+          <button className="cw-more" onClick={() => setMore(!more)} aria-expanded={more}>
+            {more ? 'Less' : `Read more about ${value.name}`}
+          </button>
+        </div>
+      )}
+      {value && more && <About entry={value} kind={kind} />}
     </div>
   )
+}
+
+const PROF: [string, string][] = [
+  ['armor', 'Armor'],
+  ['weapons', 'Weapons'],
+  ['tools', 'Tools'],
+]
+/** What 5etools says about a race, a class or a background, to read before choosing. */
+function About({ entry, kind }: { entry: Entry; kind: 'race' | 'class' | 'background' }) {
+  const r = entry.raw
+  const text = (v: unknown): string => (typeof v === 'string' ? plainText(v) : Array.isArray(v) ? v.map(text).filter(Boolean).join(', ') : v && typeof v === 'object' ? text(Object.values(v as object).find((x) => typeof x === 'string') ?? '') : '')
+  if (kind === 'class') {
+    const sp = r.startingProficiencies ?? {}
+    const first = ((r.features ?? []) as Raw[]).filter((f) => f.level === 1)
+    return (
+      <div className="cw-about">
+        <dl className="fv-props">
+          {r.hd && (
+            <div>
+              <dt>Hit points</dt>
+              <dd>
+                d{r.hd.faces} per level ({r.hd.faces} + Con at 1st level)
+              </dd>
+            </div>
+          )}
+          {PROF.filter(([k]) => sp[k]?.length).map(([k, label]) => (
+            <div key={k}>
+              <dt>{label}</dt>
+              <dd>{text(sp[k])}</dd>
+            </div>
+          ))}
+          {r.proficiency && (
+            <div>
+              <dt>Saving throws</dt>
+              <dd>{(r.proficiency as string[]).map((a) => a.toUpperCase()).join(', ')}</dd>
+            </div>
+          )}
+          {r.subclassTitle && (
+            <div>
+              <dt>Subclass</dt>
+              <dd>
+                {r.subclassTitle}: {((r.subclasses ?? []) as Raw[]).map((x) => x.name).join(', ') || '—'}
+              </dd>
+            </div>
+          )}
+        </dl>
+        {first.map((f, i) => (
+          <details key={i} className="cs-feature" open={i === 0}>
+            <summary>
+              <span className="fv-level">1</span> {f.name}
+            </summary>
+            <Entries entries={f.entries} depth={1} />
+          </details>
+        ))}
+        {!first.length && <p className="cw-detail">Your 5etools has no level 1 features for this class.</p>}
+      </div>
+    )
+  }
+  return <div className="cw-about">{r.entries ? <Entries entries={r.entries} depth={1} /> : <p className="cw-detail">Your 5etools has no text for {entry.name}.</p>}</div>
 }
 
 function openWhenReady(id: string): boolean {

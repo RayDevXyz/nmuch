@@ -35,7 +35,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          keep('/', res)
+          // The table's screen (a popup) is a page of its own, not the app.
+          if (url.pathname !== '/screen.html') keep('/', res)
           return res
         })
         .catch(() => caches.match('/')),

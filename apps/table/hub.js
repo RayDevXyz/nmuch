@@ -1,9 +1,10 @@
-// BrainWaves table: the players' hub around the battle map. Four tabs:
-//   Table      the battle map (table.js)
+// BrainWaves table: the players' hub around the battle map, dressed as an old book. Tabs:
+//   Map        the battle map (table.js)
+//   Character  your own characters, read-only sheets, and building new ones (characters.js)
+//   Party      on a phone: dice, initiative and who's on the map (beside the map on a big screen)
 //   Journal    pages the DM published from BrainWaves: expedition logs, the story so far, handouts
 //   Compendium the player-facing part of the DM's 5etools (spells, items, races, classes,
 //              backgrounds, feats, conditions), published from BrainWaves; no monsters
-//   Characters your own characters, read-only sheets, and building new ones (characters.js)
 // Plain JavaScript, no build step, served by bw-table.
 ;(() => {
   'use strict'
@@ -13,11 +14,17 @@
 
   // ---------------------------------------------------------------- tabs
 
-  const TABS = ['table', 'journal', 'compendium', 'characters']
+  const TABS = ['table', 'journal', 'compendium', 'characters', 'party']
+  const narrow = () => window.matchMedia('(max-width: 760px)').matches
   let tab = 'table'
   function show(t, push = true) {
     if (!TABS.includes(t)) t = 'table'
+    // The party's things sit beside the map on a big screen: there, "party" is the map.
+    if (t === 'party' && !narrow()) t = 'table'
     tab = t
+    // Each tab opens on its own first page (a phone shows one page at a time).
+    document.body.classList.remove('reading')
+    if (t === 'characters') window.bwChars?.showMine()
     $('table').className = `screen view-${t}`
     for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === t)
     for (const v of document.querySelectorAll('.hub-view')) v.hidden = v.id !== `view-${t}`
@@ -69,7 +76,7 @@
 
   // ---------------------------------------------------------------- journal
 
-  const KIND = { story: 'The story so far', log: 'Expedition logs', page: 'Handouts & pages' }
+  const KIND = { story: 'The story so far', shown: 'Shown at the table', log: 'Expedition logs', page: 'Handouts & pages' }
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
   const defaultPage = () => (journal.find((p) => p.kind === 'story') || [...journal].sort((a, b) => b.published - a.published)[0] || {}).id
 
@@ -81,12 +88,12 @@
       return
     }
     let html = ''
-    for (const kind of ['story', 'log', 'page']) {
+    for (const kind of ['story', 'shown', 'log', 'page']) {
       const list = journal.filter((p) => p.kind === kind).sort((a, b) => b.published - a.published)
       if (!list.length) continue
       html += `<h3>${KIND[kind]}</h3><ul>`
       for (const p of list)
-        html += `<li><button class="jl-item ${opened === p.id ? 'on' : ''}" data-page="${esc(p.id)}"><span class="jl-icon">${esc(p.icon || (kind === 'log' ? '📜' : kind === 'story' ? '🗺' : '📄'))}</span><span class="jl-title">${esc(p.title || 'Untitled')}</span><small>${day(p.published)}${p.updated - p.published > 60000 ? ' · updated' : ''}</small></button></li>`
+        html += `<li><button class="jl-item ${opened === p.id ? 'on' : ''}" data-page="${esc(p.id)}"><span class="jl-icon">${esc(p.icon || (kind === 'log' ? '📜' : kind === 'story' ? '🗺' : kind === 'shown' ? '🖼' : '📄'))}</span><span class="jl-title">${esc(p.title || 'Untitled')}</span><small>${day(p.published)}${p.updated - p.published > 60000 ? ' · updated' : ''}</small></button></li>`
       html += `</ul>`
     }
     box.innerHTML = html
@@ -463,5 +470,10 @@
   }
   const card = (e) => `<article class="fv-card"><header><h2>${esc(e.name)}</h2><p>${esc(subtitle(e))}<span class="fv-src">${esc(e.source)}${e.raw.page ? `, p. ${e.raw.page}` : ''}</span></p></header><div class="fv-body">${body(e)}</div></article>`
 
-  window.bwHub = { onMessage, show, openRef }
+  /** An entry of the table's compendium as HTML (null: not published), for the character builder. */
+  async function entryHtml(ref) {
+    const e = await find(ref)
+    return e ? card(e) : null
+  }
+  window.bwHub = { onMessage, show, openRef, entryHtml }
 })()

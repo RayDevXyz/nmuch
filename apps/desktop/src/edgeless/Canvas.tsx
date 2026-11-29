@@ -1561,6 +1561,12 @@ export function Canvas({ pageId, doc, notes: noteRefs, host, spellcheck, onEdito
           onPick={(p) => {
             const id = placeToken(doc, p, tokenPicker.wx, tokenPicker.wy, sceneSettings.grid)
             if (p.art) tokenArt(id, p.art, p.name)
+            // A character's own picture becomes its token's face.
+            if (p.portrait)
+              void asFile(p.portrait, p.name)
+                .then(readAsset)
+                .then((a) => (putAsset(doc, { ...a, name: p.name }), updateElements(doc, { [id]: { asset: `u:${a.hash}` } })))
+                .catch(() => {})
             setTokenPicker(null)
             setSelected([id])
             root.current?.focus()

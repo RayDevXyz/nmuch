@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>The table's screen</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0806; overflow: hidden; }
+      #screen.idle { cursor: none; }
+      #hint { position: fixed; z-index: 20; left: 50%; bottom: 3vh; transform: translateX(-50%); padding: 8px 16px; background: rgba(26, 16, 10, .85); border: 1px solid #6b4a2c; color: #e3c27a; font: 15px 'EB Garamond', Georgia, serif; letter-spacing: .04em; transition: opacity .6s; }
+      #hint.gone { opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="screen"></div>
+    <div id="hint">Drag this window to the TV or second monitor, then double-click (or press F) for full screen</div>
+    <script type="module" src="/src/screen/popup.ts"></script>
+  </body>
+</html>

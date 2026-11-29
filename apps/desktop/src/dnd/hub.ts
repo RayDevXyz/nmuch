@@ -29,8 +29,8 @@ export const HUB_CATEGORIES: { id: Category; label: string }[] = [
   { id: 'condition', label: 'Conditions' },
 ]
 
-export type JournalKind = 'log' | 'story' | 'page'
-export const KIND_LABEL: Record<JournalKind, string> = { log: 'Expedition log', story: 'Story so far', page: 'Page' }
+export type JournalKind = 'log' | 'story' | 'page' | 'shown'
+export const KIND_LABEL: Record<JournalKind, string> = { log: 'Expedition log', story: 'Story so far', page: 'Page', shown: 'Shown at the table' }
 
 export interface CompendiumMeta {
   publishedAt: number

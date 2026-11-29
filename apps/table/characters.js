@@ -54,6 +54,8 @@
       subs = m.submissions || []
     } else return
     render()
+    // Already on the Character tab (a phone, say) when your sheet arrives: show it.
+    if ((m.t === 'welcome' || m.t === 'party') && $('table')?.classList.contains('view-characters') && !document.body.classList.contains('reading')) window.bwChars?.showMine()
   }
 
   /** Ids of the characters (pages) that are this player's. */
@@ -124,6 +126,16 @@
   }
   const refLink = (cat, name) => `<a href="#" data-ref-cat="${cat}" data-ref-name="${esc(name)}">${esc(name)}</a>`
   $('sheet-back')?.addEventListener('click', () => document.body.classList.remove('reading'))
+  // Opening the Character tab on a phone: straight to your own sheet, when you have one.
+  window.bwChars = {
+    showMine() {
+      const mine = party.filter((c) => c.mine)
+      if (!mine.length) return
+      if (!mine.some((c) => c.id === shownSheet)) shownSheet = mine[0].id
+      render()
+      document.body.classList.add('reading')
+    },
+  }
 
   function renderSheet(id) {
     const c = party.find((x) => x.id === id)
@@ -137,9 +149,12 @@
     const skill = ([k, , a]) => mod(ab[a] ?? 10) + (s.skills?.[k] || 0) * prof
     const perception = 10 + skill(SKILLS.find((x) => x[0] === 'perception'))
     const hp = s.hp || {}
+    // The character's picture: only a plain image data URL (it goes into the page as is).
+    const portrait = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s.portrait || '') ? s.portrait : ''
     target.innerHTML = (
       `<div class="sheet">
-        <header class="sheet-head">
+        <header class="sheet-head ${portrait ? 'with-portrait' : ''}">
+          ${portrait ? `<img class="sheet-portrait" src="${portrait}" alt="">` : ''}
           <h2>${esc(c.name)}</h2>
           <p>${esc([s.race, s.classLabel || (s.class ? `${s.class} ${lvl}` : ''), s.background, s.alignment].filter(Boolean).join(' · '))}${c.player || s.player ? ` <span class="muted">— played by ${esc(c.player || s.player)}</span>` : ''}</p>
         </header>
@@ -199,6 +214,7 @@
           ${races.length ? `<label>Race<select name="race"><option value="">Choose…</option>${opt(races, d.race)}</select><span class="wiz-info" id="race-info"></span></label>` : ''}
           <label>Class<select name="class"><option value="">Choose…</option>${opt(classes, d.class)}</select><span class="wiz-info" id="class-info"></span></label>
           ${bgs.length ? `<label>Background<select name="background"><option value="">Choose…</option>${opt(bgs, d.background)}</select><span class="wiz-info" id="bg-info"></span></label>` : ''}
+          <div class="wiz-read" id="wiz-read" hidden></div>
           <label>Alignment<select name="alignment"><option value="">—</option>${ALIGNMENTS.map((a) => `<option ${a === d.alignment ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         </div>
         <h3>Ability scores</h3>
@@ -219,11 +235,43 @@
     const bgOf = () => find(bgs, form.background?.value)
     const bonus = () => raceOf()?.bonus || {}
 
+    // "Read more": the race, class or background as the compendium has it (when the DM published
+    // it), else the few sentences the rules carry.
+    let reading = null // 'race' | 'class' | 'background'
+    const more = (kind, o) => (o ? ` <a href="#" class="wiz-more" data-more="${kind}">${reading === kind ? 'Less' : `Read more about ${esc(o.name)}`}</a>` : '')
+    async function readMore() {
+      const box = $('wiz-read')
+      if (!box) return
+      const o = reading === 'race' ? raceOf() : reading === 'class' ? classOf() : reading === 'background' ? bgOf() : null
+      if (!o) return void ((box.hidden = true), (box.innerHTML = ''))
+      box.hidden = false
+      box.innerHTML = `<p class="muted small">Reading…</p>`
+      const html = await window.bwHub?.entryHtml?.({ cat: reading, name: o.name, source: o.source })
+      if (reading === null) return
+      box.innerHTML = html
+        ? html
+        : `<h4>${esc(o.name)}</h4><p>${esc(o.about || 'Nothing more to read about this one.')}</p>${o.about ? '<p class="muted small">Your DM can publish the compendium (in BrainWaves) to read everything here.</p>' : ''}`
+      box.scrollTop = 0
+      // Links inside go on reading here, instead of leaving the form.
+      for (const a of box.querySelectorAll('a.fv-link'))
+        a.onclick = async (e) => {
+          e.preventDefault()
+          const h = await window.bwHub?.entryHtml?.({ cat: a.dataset.cat, name: a.dataset.name, source: a.dataset.source })
+          if (h) (box.innerHTML = `<button type="button" class="small" data-back>← ${esc(o.name)}</button>${h}`), (box.querySelector('[data-back]').onclick = () => readMore())
+        }
+    }
     function info() {
       const r = raceOf(), c = classOf(), b = bgOf()
-      if ($('race-info')) $('race-info').textContent = r ? [bonusText(r.bonus), r.size, r.speed ? `${r.speed} ft` : ''].filter(Boolean).join(' · ') : ''
-      $('class-info').textContent = c ? [`d${c.hd} hit die`, c.saves?.length ? `saves: ${c.saves.map((a) => a.toUpperCase()).join(', ')}` : '', c.caster ? 'spellcaster' : ''].filter(Boolean).join(' · ') : ''
-      if ($('bg-info')) $('bg-info').textContent = b && b.skills?.length ? `skills: ${b.skills.map((k) => SKILL_LABEL[k] || k).join(', ')}` : ''
+      if ($('race-info')) $('race-info').innerHTML = r ? esc([bonusText(r.bonus), r.size, r.speed ? `${r.speed} ft` : ''].filter(Boolean).join(' · ')) + more('race', r) : ''
+      $('class-info').innerHTML = c ? esc([`d${c.hd} hit die`, c.saves?.length ? `saves: ${c.saves.map((a) => a.toUpperCase()).join(', ')}` : '', c.caster ? 'spellcaster' : ''].filter(Boolean).join(' · ')) + more('class', c) : ''
+      if ($('bg-info')) $('bg-info').innerHTML = b ? esc(b.skills?.length ? `skills: ${b.skills.map((k) => SKILL_LABEL[k] || k).join(', ')}` : '') + more('background', b) : ''
+      for (const a of form.querySelectorAll('.wiz-more'))
+        a.onclick = (e) => {
+          e.preventDefault()
+          reading = reading === a.dataset.more ? null : a.dataset.more
+          info()
+          void readMore()
+        }
     }
 
     function abilities() {
@@ -295,6 +343,8 @@
         abilities()
       }
       info()
+      // Reading about the race (say) and choosing another: read about that one.
+      if (n === reading) void readMore()
     })
     $('wiz-cancel').onclick = closeModal
     form.onsubmit = (e) => {

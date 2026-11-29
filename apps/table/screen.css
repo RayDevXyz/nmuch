@@ -1,0 +1,65 @@
+/* The shared screen (screen-view.js): what a TV or a second monitor shows. Fonts come from the
+   page that uses it (the table server's, or BrainWaves'). */
+.scr {
+  --paper: #efe1bf; --paper-2: #e2cc9c; --ink: #2b1d12; --ink-soft: #5b4531; --rubric: #8f2a18; --rule: #b39467; --gilt: #c9a45c;
+  --title: 'Cinzel', Georgia, serif; --body: 'EB Garamond', Garamond, Georgia, serif;
+  position: fixed; inset: 0; overflow: hidden; background: #0b0806; color: var(--ink); font-family: var(--body);
+}
+.scr-stage, .scr-layer, .scr-fx { position: absolute; inset: 0; }
+.scr-fx { width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+.scr-layer { transition: opacity 1.2s ease; opacity: 1; }
+.scr-layer.entering { opacity: 0; }
+.scr-layer.leaving { opacity: 0; }
+
+/* ---------------------------------------------------------------- a slide */
+.scr-slide { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr; align-items: center; justify-items: center; padding: 5vh 5vw;
+  background: radial-gradient(1200px 700px at 50% 0%, rgba(201, 164, 92, .14), transparent 70%), repeating-linear-gradient(45deg, rgba(0, 0, 0, .06) 0 2px, transparent 2px 5px), linear-gradient(180deg, #3a2416, #1f140c); }
+.scr-slide.with-image { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 4vw; }
+.scr-backdrop { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(28px) brightness(.35) saturate(1.1); }
+.scr-hero { position: relative; margin: 0; width: 100%; height: 82vh; overflow: hidden; border: 1px solid #8c7048; box-shadow: 0 0 0 6px #1c110a, 0 0 0 7px rgba(201, 164, 92, .6), 0 30px 60px rgba(0, 0, 0, .6); }
+.scr-hero img { width: 100%; height: 100%; object-fit: cover; animation: scr-drift 30s ease-in-out infinite alternate; }
+@keyframes scr-drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-2%, -1.5%); } }
+.scr-page {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 980px; max-height: 84vh; padding: 4.5vh 3.6vw;
+  background: radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(122, 82, 36, .3) 100%), linear-gradient(180deg, var(--paper), var(--paper-2));
+  border: 1px solid #8c7048; box-shadow: inset 0 0 0 8px rgba(239, 225, 191, .5), inset 0 0 0 9px rgba(143, 42, 24, .3), 0 30px 60px rgba(0, 0, 0, .6);
+}
+.scr-page header { position: relative; flex: none; padding-bottom: 2vh; margin-bottom: 2.6vh; border-bottom: 1px solid var(--rule); }
+.scr-page header::after { content: '❦'; position: absolute; left: 50%; bottom: -0.75em; transform: translateX(-50%); padding: 0 12px; background: #e9d8b0; color: var(--rubric); font-size: clamp(14px, 1.6vw, 26px); }
+.scr-kind { display: block; font-family: var(--title); font-size: clamp(12px, 1.2vw, 20px); letter-spacing: .18em; text-transform: uppercase; color: var(--rubric); }
+.scr-page h1 { margin: .2em 0 .1em; font-family: var(--title); font-weight: 500; font-size: clamp(30px, 4.2vw, 72px); line-height: 1.05; letter-spacing: .03em; color: var(--ink); }
+.scr-icon { font-size: .8em; }
+.scr-facts { display: flex; flex-wrap: wrap; gap: .5em; margin: .6em 0 0; }
+.scr-facts span { padding: .15em .7em; border: 1px solid var(--rule); background: rgba(255, 250, 235, .45); font-size: clamp(14px, 1.4vw, 24px); color: var(--ink-soft); }
+.scr-body { flex: 1; min-height: 0; overflow: hidden; font-size: clamp(18px, 1.75vw, 32px); line-height: 1.5; color: var(--ink); mask-image: linear-gradient(180deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent); }
+.scr-body > p:first-of-type::first-letter { float: left; margin: .08em .12em 0 0; font-family: var(--title); font-size: 3.2em; line-height: .82; color: var(--rubric); }
+.scr-body h1, .scr-body h2, .scr-body h3 { clear: both; margin: .9em 0 .3em; font-family: var(--title); font-weight: 500; color: var(--rubric); letter-spacing: .04em; }
+.scr-body h1 { font-size: 1.35em; } .scr-body h2 { font-size: 1.2em; } .scr-body h3 { font-size: 1.05em; }
+.scr-body p { margin: 0 0 .6em; }
+.scr-body ul, .scr-body ol { clear: both; margin: 0 0 .6em; padding-left: 1.2em; }
+.scr-body blockquote { clear: both; margin: .6em 0; padding: .2em .9em; border-left: 3px solid var(--rubric); font-style: italic; color: var(--ink-soft); }
+.scr-body img { max-width: 100%; height: auto; }
+.scr-body table { border-collapse: collapse; } .scr-body td, .scr-body th { border: 1px solid var(--rule); padding: .2em .5em; }
+.scr-body a { color: var(--rubric); text-decoration: none; }
+.scr-mark { position: absolute; right: 2.4vw; bottom: 2vh; z-index: 2; font-family: var(--title); font-size: clamp(11px, 1vw, 18px); letter-spacing: .2em; text-transform: uppercase; color: rgba(239, 225, 191, .55); text-shadow: 0 1px 2px #000; }
+
+/* ---------------------------------------------------------------- the screensaver */
+.scr-saver { position: absolute; inset: 0; background: #000; }
+.scr-kb { position: absolute; inset: 0; background-size: cover; background-position: center; animation: scr-kb 15s ease-out forwards; }
+@keyframes scr-kb { from { transform: scale(1.04); } to { transform: scale(1.22); } }
+.scr-saver::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .55) 100%); pointer-events: none; }
+.scr-caption { position: absolute; z-index: 2; left: 3vw; bottom: 4vh; margin: 0; max-width: 60vw; font-family: var(--title); font-size: clamp(20px, 2.4vw, 44px); letter-spacing: .08em; color: #f3e6c6; text-shadow: 0 2px 12px rgba(0, 0, 0, .9); }
+
+/* ---------------------------------------------------------------- blank */
+.scr-blank { position: absolute; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(900px 500px at 50% 40%, rgba(201, 164, 92, .12), transparent 70%), repeating-linear-gradient(45deg, rgba(0, 0, 0, .06) 0 2px, transparent 2px 5px), linear-gradient(180deg, #3a2416, #1a100a); }
+.scr-emblem { text-align: center; color: var(--gilt); }
+.scr-emblem span { display: block; font-size: clamp(40px, 6vw, 110px); opacity: .7; }
+.scr-emblem h1 { margin: .2em 0 0; font-family: var(--title); font-weight: 500; font-size: clamp(28px, 4vw, 70px); letter-spacing: .12em; text-transform: uppercase; color: #e3c27a; text-shadow: 0 2px 0 #000; }
+.scr-emblem p { margin: .6em 0 0; font-style: italic; color: rgba(239, 225, 191, .6); font-size: clamp(16px, 1.4vw, 24px); }
+
+@media (max-aspect-ratio: 1/1) {
+  .scr-slide.with-image { grid-template-columns: 1fr; grid-template-rows: 38vh 1fr; gap: 3vh; }
+  .scr-hero { height: 38vh; }
+  .scr-page { max-height: 52vh; }
+}

@@ -404,3 +404,28 @@ button.char:hover { border-color: var(--gold); }
 .wiz-read p { margin: 0 0 8px; }
 .wiz-read .fv-card header::after { background: #ece0c2; }
 .wiz-read [data-back] { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------- levels on the sheet, and leveling up */
+.lv-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--gold); background: rgba(201, 164, 92, .08); }
+.lv-box > span, .lv-box > b { flex: 1 1 14em; }
+.lv-box q { flex-basis: 100%; font-style: italic; color: var(--muted); }
+.lv-box.pending { border-style: dashed; }
+.lv-box.returned { border-color: var(--red); }
+.lv-feats { list-style: none; margin: 0; padding: 0; }
+.lv-feats li { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(127, 100, 60, .25); font-size: 14.5px; }
+.lv-feats em { color: var(--muted); font-size: .9em; }
+.lv-n { flex: none; width: 1.8em; font-family: var(--title); color: var(--gold); text-align: right; }
+.lv-sec { margin-top: 14px; }
+.lv-sec h3 small { font-family: var(--body); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.lv-opts { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
+.lv-opts.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.wiz label.lv-opt { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 6px 8px; border: 1px solid var(--line); font-family: var(--body); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; }
+.wiz label.lv-opt.on { border-color: var(--gold); background: rgba(201, 164, 92, .1); }
+.wiz label.lv-opt input { margin-top: 3px; }
+.lv-opt span { display: flex; flex-direction: column; }
+.lv-opt small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.lv-opt input:disabled + span { opacity: .55; }
+.lv-read { margin: 4px 0; }
+.lv-read summary { cursor: pointer; font-family: var(--title); letter-spacing: .04em; color: var(--gold); }
+.lv-read p { margin: 4px 0 8px; font-size: 14.5px; }
+.lv #lv-q { margin-bottom: 6px; }

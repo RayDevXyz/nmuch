@@ -1,6 +1,7 @@
-import { BookOpen, Compass, Flag, Globe, Map as MapIcon, MessageSquare, Plus, Radio, ScrollText, Shield, Sparkles, Swords, Tv, Upload, Users, Wand2 } from 'lucide-react'
+import { BookOpen, Compass, Flag, Globe, Map as MapIcon, MessageSquare, Plus, Radio, ScrollText, Shield, Sparkles, Library, Swords, Tv, Upload, Users, Wand2 } from 'lucide-react'
 import { openGemini } from '../gemini/GeminiDialog'
 import { openScreen } from '../screen/ScreenDialog'
+import { openAdventure } from './AdventureDialog'
 import { useEffect, useMemo, useState } from 'react'
 import { setValue, createRow } from '../database/api'
 import { RowProperties } from '../database/DatabaseView'
@@ -10,7 +11,7 @@ import { uid } from '../lib/id'
 import { openPage } from '../state/actions'
 import { getState, setState, toast, useApp } from '../state/store'
 import { createScene, listScenes, liveFor } from './live'
-import { LiveSection, RulesSection, SubmissionsSection } from './TablePanel'
+import { LevelUpsSection, LiveSection, RulesSection, SubmissionsSection } from './TablePanel'
 import { HubSection } from './HubSection'
 import { addBeats, dndCampaign, dndWorkspace, TEMPLATES, type Campaign, type Workspace } from './api'
 import { openCharacterWizard } from './CharacterWizard'
@@ -67,6 +68,9 @@ export function CampaignOverview({ campaignId }: { campaignId: string }) {
             </button>
             <button className="cp-link" onClick={() => openCompendium()}>
               <BookOpen size={15} /> Compendium
+            </button>
+            <button className="cp-link" title="Load a published adventure from your 5etools: chapters, NPCs, locations, story arcs, battle maps" onClick={() => openAdventure({ campaignId })}>
+              <Library size={15} /> Load an adventure
             </button>
             <button className="cp-link" title="Show pages, a screensaver and weather on a TV or second monitor" onClick={() => openScreen({ campaignId })}>
               <Tv size={15} /> Table screen
@@ -332,6 +336,7 @@ function PlayersTable({ campaignId, title }: { campaignId: string; title: string
       <div className="cp-table">
         <LiveSection live={live} title={title} />
         <SubmissionsSection live={live} campaignId={campaignId} />
+        <LevelUpsSection live={live} campaignId={campaignId} />
         <HubSection campaignId={campaignId} />
         <RulesSection live={live} campaignId={campaignId} />
       </div>

@@ -75,6 +75,32 @@ The **campaign page** shows the overview:
 - **Recent sessions.**
 - **Buttons** to every part of the campaign, and to the compendium.
 
+### A published adventure from your 5etools
+
+Play a published adventure (*Lost Mine of Phandelver*, *Curse of Strahd*…) from the copy in your
+5etools, with the whole book in the campaign.
+
+- **A new campaign:** type **`/adventure`** (**New campaign from an adventure**) in any page.
+  The campaign is named after the adventure.
+- **The campaign you're in:** **Load an adventure** on the campaign's page.
+
+Choose the adventure (its storyline, levels and year show beside it). Before loading, a preview
+shows what will be made, and you can leave any part out:
+
+| Made | From the book |
+|---|---|
+| **The adventure's page** | Its storyline and levels, and a link to every chapter. |
+| **A page per chapter** | The whole text, under the adventure's page: headings, read-aloud text as quotes, lists and tables. NPCs and places link to their pages. |
+| **NPCs** | The book's named characters (5etools marks them as NPCs or named creatures). Each page says where they appear, quotes the sentence that introduces them, and has their stat block as a card. They're linked to the place they're first met. |
+| **Locations** | The places in each chapter: parts with a map, numbered areas ("1. Cave Mouth") or a place's name (inn, manor, cave, town…). Each page holds that part of the book, areas and all; the chapter links to it. Kind: dungeon, village, city, wilderness or landmark. |
+| **Story beats** | An arc per chapter, a beat for each of its main parts, linked to their NPCs and locations, all *planned*: tick them off as you play. |
+| **Battle maps** | Each DM map in the book, as a battle map with its grid lined up with the squares. |
+| **Pictures** | The book's art and maps in the pages, made smaller to keep pages light. |
+
+Loading again (after turning on more parts, say) keeps what's there: pages, arcs and battle maps
+with the same name aren't made twice. A big adventure takes a minute or two. If the book is
+turned off in the compendium's books, NPCs' stat blocks may not show until you turn it on.
+
 ### Story beats
 
 Beats are **persistent**: they stay in the campaign until you mark them, so nothing you set up
@@ -203,12 +229,23 @@ it.
   - **Hit points:** take the average, or roll (or type your own dice's roll). Constitution is
     added.
   - **Subclass:** chosen when the class gets it (a wizard's Arcane Tradition at 2, a fighter's
-    Archetype at 3), from your 5etools.
+    Archetype at 3), from your 5etools. A character still without one (a warlock or cleric, whose
+    class chooses at 1st level) is asked at its next level up.
   - **Ability Score Improvement:** at the levels the class gets one, +2 to one score, +1 to two,
     or a feat from your 5etools. A higher Constitution raises the hit points of every level, as
     the rules say.
+  - **Class options:** what the class (or subclass) lets you pick at this level, from your
+    5etools' optional features: eldritch invocations, fighting styles, metamagic, a battle
+    master's maneuvers… Ones you already have, and ones needing a higher level, aren't offered.
+  - **Expertise:** when the level brings it (a rogue's 6th, a bard's 3rd and 10th), two skills
+    you're proficient in.
+  - **Spells:** new cantrips, and the spells a known caster learns (a warlock, a sorcerer, a
+    bard) or a wizard writes in the spellbook, from the class's list, up to the highest level of
+    slot the character has.
   - **What's new:** the class's and subclass's new features to read, and the new spell slots.
-  - **Undo** under the level takes the last level up back.
+  - **Undo** under the level takes the last level up back (spells and expertise included).
+  - **Let the player level up:** under the level, lets the player choose all of this themselves
+    on the table site; you approve it. See [the table](table.md#leveling-up).
   - Subclass features and feats are listed on the sheet's Features tab.
 - **Status:** HP, XP and hit-dice bars.
   - Type an amount, then **Damage**, **Heal** or **Temp** (temporary hit points absorb damage
@@ -337,5 +374,8 @@ BrainWaves' module system (phase 6) runs the D&D module as a first-party module,
 - **5etools `_mod` edits** (used by some variant monsters and items) aren't applied. The copy's
   own fields win.
 - **Multiclassing** isn't modelled.
+- **Loading an adventure:** factions aren't recognised in the text (add them yourself), NPCs
+  without a stat block in the book stay in the chapter's text, and parts are sorted into places
+  and beats by their headings, so a few may land on the wrong side.
 - **Encounters** (prepared groups of monsters) aren't modelled yet. Initiative is tracked on a
   battle map's table: see [the table](table.md).

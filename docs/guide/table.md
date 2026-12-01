@@ -185,6 +185,26 @@ you're showing, their page picks that token for them.
 
 ![A player's character sheet on the table site](../images/table-character-sheet.png)
 
+### Leveling up
+
+Players can level up their own characters on the table site, and you approve it, the same way
+as a new character.
+
+1. **Let them.** On the campaign's page, under **Players' table → Level ups**, choose **Let the
+   party level up**. Or let one character: **Let the player level up** under the level on its
+   sheet. **Close level ups** takes it back.
+2. **They choose.** The player's sheet shows **✦ Level up to N**. The window asks for what that
+   level brings: hit points (the average, or a roll), a subclass, an Ability Score Improvement or
+   a feat, the class's options (eldritch invocations, fighting styles, maneuvers…), expertise and
+   new spells. It also shows the new features to read. They can't send it until everything is
+   chosen.
+3. **You approve.** It waits under **Level ups**. Open it to see what they chose, checked against
+   the class in your 5etools. **Approve: level up** applies it to the sheet (you can still undo it
+   there). **Send back** returns it with your note: they change it and resend.
+
+The players' sheet lists the class's features level by level, the options they picked, their
+feats and expertise, and what each level up brought.
+
 Players are known by their browser: the table site keeps a random id there, so their
 characters are waiting when they come back. A player who switches to another browser or device
 starts afresh there (you can still give them a character from BrainWaves).
@@ -333,6 +353,8 @@ stored `screen`) and `screen`, and doesn't count as a player.
 | DM | `{t:"rules", rules}` | The character rules, with the options players choose from. |
 | DM | `{t:"party", party}` | The campaign's characters and their sheets; each player sees which are theirs (`mine`). |
 | DM | `{t:"review", id, approve, note, characterId?}` | Approve a submission (BrainWaves made `characterId`) or send it back. |
+| DM | `{t:"levelupReviewed", id, approve, note}` | Answer a player's level up (approved: BrainWaves applied it and sends the party). |
+| player | `{t:"levelup", id, choice}` | A level up for their own character, when its sheet has `levelUpReady` (the DM let it). |
 | DM | `{t:"screen", screen}` | What the TV page shows: `{mode: "blank"\|"slide"\|"saver", title, slide, saver, effect}`; pictures as `{hash}` (sent as `image` first). Stored, sent to screens only. |
 | player | `{t:"submit", id?, character}` | Submit a character, or resubmit one that's waiting or was sent back. |
 | player | `{t:"withdraw", id}` | Take back a submission that isn't approved yet. |
@@ -340,7 +362,7 @@ stored `screen`) and `screen`, and doesn't count as a player.
 | player | `{t:"move", token, x, y}` | Ask to move their character (x, y: the token's new center). |
 | anyone | `{t:"ping", x, y}` / `{t:"draw", points}` | A ping, or a drawing that fades after 8 seconds. |
 | anyone | `{t:"roll", expr, label?, private?}` | Roll dice (`private` only for the DM). |
-| server | `welcome`, `scene`, `players`, `dm`, `ping`, `draw`, `roll`, `request` (DM only), `pending`, `decided`, `rules`, `party`, `submissions` (a player's own), `submission` / `reviewed` / `withdrawn` (DM only), `error` | |
+| server | `welcome`, `scene`, `players`, `dm`, `ping`, `draw`, `roll`, `request` (DM only), `pending`, `decided`, `rules`, `party`, `submissions` (a player's own), `submission` / `reviewed` / `withdrawn` (DM only), `levelups` (a player's own), `levelup` / `levelupDone` (DM only), `error` | |
 
 ### Tests
 
@@ -363,6 +385,9 @@ stored `screen`) and `screen`, and doesn't count as a player.
 - Cleared areas are rectangles (the format also takes polygons, for a future freehand tool).
 - No dynamic lighting, line of sight or walls, measurement, or area templates yet.
 - Players can't move NPCs or monsters; the DM moves everything else.
-- Players can't edit an approved character (level ups, equipment): the DM does it in BrainWaves.
+- Players can't edit an approved character (equipment, hit points): the DM does it in
+  BrainWaves. They can level up when you let them, and you approve it.
+- Level ups don't check spell or pact prerequisites of class options (Agonizing Blast needs
+  *eldritch blast*): the options show what they need, and you decide when you approve.
 - Hit point changes on a player character's token aren't written back to the character
   sheet.

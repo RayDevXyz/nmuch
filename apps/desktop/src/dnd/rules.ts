@@ -52,6 +52,8 @@ export interface Sheet {
   feats?: { name: string; source: string }[]
   /** What each level up changed, newest last, so the last one can be undone. */
   levels?: LevelStep[]
+  /** The DM lets the player level this character up on the table site. */
+  levelUpReady?: boolean
 }
 
 /** One level up, as it was chosen. */
@@ -66,6 +68,14 @@ export interface LevelStep {
   feat?: { name: string; source: string }
   /** The subclass chosen at this level. */
   subclass?: string
+  /** Class options picked (an invocation, a fighting style, a maneuver…), by the feature that gives them. */
+  picks?: { feature: string; name: string; source: string }[]
+  /** Skills raised to expertise. */
+  expertise?: string[]
+  /** Spells and cantrips learned. */
+  spells?: { name: string; source: string }[]
+  /** The class and subclass features this level brought (their names, for the sheet). */
+  features?: string[]
 }
 
 export type Progression = 'full' | '1/2' | '1/3' | 'pact' | 'artificer'
@@ -244,7 +254,10 @@ export function applyLevelUp(s: Sheet, step: LevelStep): Sheet {
     subclass: step.subclass ?? s.subclass,
     feats: step.feat ? [...(s.feats ?? []), step.feat] : s.feats,
     hp: { ...s.hp, max: s.hp.max + gain, current: s.hp.current + gain },
+    skills: step.expertise?.length ? { ...s.skills, ...Object.fromEntries(step.expertise.map((k) => [k, 2 as const])) } : s.skills,
+    spells: step.spells?.length ? [...s.spells, ...step.spells.filter((x) => !s.spells.some((y) => y.name === x.name && y.source === x.source))] : s.spells,
     levels: [...(s.levels ?? []), { ...step, level }],
+    levelUpReady: false,
   }
 }
 
@@ -265,6 +278,8 @@ export function undoLevelUp(s: Sheet): Sheet {
     classLabel: s.class ? `${s.class} ${level}` : s.classLabel,
     subclass: step.subclass ? undefined : s.subclass,
     feats,
+    skills: step.expertise?.length ? { ...s.skills, ...Object.fromEntries(step.expertise.map((k) => [k, 1 as const])) } : s.skills,
+    spells: step.spells?.length ? s.spells.filter((x) => !step.spells!.some((y) => y.name === x.name && y.source === x.source)) : s.spells,
     hp: { ...s.hp, max: Math.max(1, s.hp.max - loss), current: Math.max(0, Math.min(s.hp.current - loss, s.hp.max - loss)) },
     hitDiceUsed: Math.min(s.hitDiceUsed, level),
     levels: s.levels!.slice(0, -1),

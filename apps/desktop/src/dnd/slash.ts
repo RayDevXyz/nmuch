@@ -6,6 +6,7 @@ import { getState, toast } from '../state/store'
 import { createCampaign, refreshRoles } from './api'
 import { openSoon } from './Campaign'
 import { openCharacterWizard } from './CharacterWizard'
+import { openAdventure } from './AdventureDialog'
 import { openCompendium } from './Compendium'
 import type { Category, Ref } from './fivee'
 
@@ -40,6 +41,14 @@ export const dndSlashExtras: SlashExtra[] = [
         (e) => toast('Could not create the campaign: ' + String(e)),
       )
     },
+  },
+  {
+    id: 'dnd-campaign-adventure',
+    label: 'New campaign from an adventure',
+    desc: 'A published adventure from your 5etools as a campaign: chapters, NPCs, locations, story arcs, battle maps',
+    keywords: 'dnd campaign adventure module book 5etools import load lost mine phandelver strahd',
+    group: 'D&D',
+    run: () => openAdventure({ campaignId: null }),
   },
   {
     id: 'gemini-write',

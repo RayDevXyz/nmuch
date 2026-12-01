@@ -116,6 +116,9 @@ struct Saved {
     journal: Vec<Value>,
     /// What the DM shows on the table's screen (a TV): `{ mode, title, slide, saver, effect }`.
     screen: Value,
+    /// Level ups players chose for their characters, one per character:
+    /// `{ id (the character), pid, player, name, level, choice, status, note, at }`.
+    levelups: Vec<Value>,
 }
 
 struct Room {
@@ -608,6 +611,7 @@ async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<
             "compendium": room.saved.compendium,
             "journal": room.saved.journal,
             "submissions": if dm { open_submissions(room) } else { mine(room, pid.as_deref()) },
+            "levelups": if dm { open_levelups(room) } else { my_levelups(room, pid.as_deref()) },
             "screen": room.saved.screen,
         });
         let _ = tx.send(welcome.to_string());
@@ -705,6 +709,24 @@ fn mine(room: &Room, pid: Option<&str>) -> Vec<Value> {
 /// What waits for the DM.
 fn open_submissions(room: &Room) -> Vec<Value> {
     room.saved.submissions.iter().filter(|s| s["status"] == json!("pending")).map(public).collect()
+}
+
+/// One player's level ups.
+fn my_levelups(room: &Room, pid: Option<&str>) -> Vec<Value> {
+    let Some(pid) = pid else { return vec![] };
+    room.saved.levelups.iter().filter(|l| l["pid"] == json!(pid)).map(public).collect()
+}
+
+/// Level ups waiting for the DM.
+fn open_levelups(room: &Room) -> Vec<Value> {
+    room.saved.levelups.iter().filter(|l| l["status"] == json!("pending")).map(public).collect()
+}
+
+fn send_my_levelups(room: &Room, pid: &str) {
+    let msg = json!({ "t": "levelups", "levelups": my_levelups(room, Some(pid)) }).to_string();
+    for c in room.conns.values().filter(|c| c.pid.as_deref() == Some(pid)) {
+        let _ = c.tx.send(msg.clone());
+    }
 }
 
 fn send_mine(room: &Room, pid: &str) {
@@ -850,6 +872,22 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             send_all(room, &json!({ "t": "reviewed", "submission": reviewed }), |c| c.dm);
             send_party(room);
         }
+        (true, "levelupReviewed") => {
+            // Approved: BrainWaves applied it to the sheet (the party follows). Else back with a note.
+            let Some(cid) = v["id"].as_str() else { return };
+            let Some(i) = room.saved.levelups.iter().position(|l| l["id"] == json!(cid)) else { return };
+            let pid = room.saved.levelups[i]["pid"].as_str().unwrap_or_default().to_string();
+            if v["approve"] == json!(true) {
+                room.saved.levelups.remove(i);
+            } else {
+                let note: String = v["note"].as_str().unwrap_or_default().chars().take(2000).collect();
+                room.saved.levelups[i]["status"] = json!("returned");
+                room.saved.levelups[i]["note"] = json!(note);
+            }
+            room.dirty = true;
+            send_my_levelups(room, &pid);
+            send_all(room, &json!({ "t": "levelupDone", "id": cid }), |c| c.dm);
+        }
         (true, "decide") => {
             let Some(rid) = v["id"].as_str() else { return };
             if let Some(req) = room.requests.remove(rid) {
@@ -935,6 +973,32 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             room.dirty = true;
             send_mine(room, &pid);
             send_all(room, &json!({ "t": "submission", "submission": public(&sub) }), |c| c.dm);
+        }
+        (false, "levelup") => {
+            // A player's choices for their character's next level, for the DM to approve. Only
+            // their own character, and only when the DM let it level up.
+            let (Some(pid), Some(cid)) = (room.conns.get(&id).and_then(|c| c.pid.clone()), v["id"].as_str()) else { return };
+            if room.saved.owners.get(cid).map(String::as_str) != Some(pid.as_str()) {
+                return reply(room, json!({ "t": "error", "message": "That isn't your character." }));
+            }
+            let Some(ch) = room.saved.party.iter().find(|c| c["id"] == json!(cid)) else { return };
+            if ch["sheet"]["levelUpReady"] != json!(true) {
+                return reply(room, json!({ "t": "error", "message": "Your DM hasn't opened a level up for this character." }));
+            }
+            let choice = v["choice"].clone();
+            if !choice.is_object() || choice.to_string().len() > MAX_CHARACTER {
+                return reply(room, json!({ "t": "error", "message": "Those choices are too large." }));
+            }
+            let lu = json!({
+                "id": cid, "pid": pid, "player": name_of(room, id), "name": ch["name"],
+                "level": ch["sheet"]["level"].as_u64().unwrap_or(1) + 1,
+                "choice": choice, "status": "pending", "note": "", "at": now_ms(),
+            });
+            room.saved.levelups.retain(|l| l["id"] != json!(cid));
+            room.saved.levelups.push(lu.clone());
+            room.dirty = true;
+            send_my_levelups(room, &pid);
+            send_all(room, &json!({ "t": "levelup", "levelup": public(&lu) }), |c| c.dm);
         }
         (false, "withdraw") => {
             let (Some(pid), Some(sid)) = (room.conns.get(&id).and_then(|c| c.pid.clone()), v["id"].as_str()) else { return };

@@ -66,7 +66,7 @@ function classAbout(raw: Raw): string {
 }
 
 /** A few sentences about an option, as plain text, for players to read before they choose. */
-function about(raw: Raw, max = 520): string {
+export function about(raw: Raw, max = 520): string {
   const out: string[] = []
   let n = 0
   const walk = (v: unknown, depth: number) => {

@@ -53,6 +53,7 @@ export const GROUPS: [string, [string, string][]][] = [
     'D&D',
     [
       ['/campaign', 'New campaign: NPCs, locations, factions, sessions, story beats, map'],
+      ['/adventure', 'New campaign from a 5etools adventure: chapters, NPCs, locations, arcs, battle maps'],
       ['/character', 'New character from your 5etools'],
       ['Ctrl Shift D', 'Compendium (set your 5etools address in its ⚙)'],
       ['/spell /monster /item', 'Put a 5e entry in the page as a card'],

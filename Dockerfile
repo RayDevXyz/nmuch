@@ -15,6 +15,8 @@ COPY packages packages
 COPY apps/desktop apps/desktop
 # The in-app course (Learn BrainWaves) is built from these lessons.
 COPY docs/course docs/course
+# The table's screen (its popup window) draws with the table site's own code.
+COPY apps/table/effects.js apps/table/screen-view.js apps/table/screen.css apps/table/
 RUN pnpm --filter @brainwaves/desktop build
 # Fail here, not in the app, if the course didn't make it into the build.
 RUN ls apps/desktop/dist/assets | grep -q '^01-first-page' || (echo 'docs/course is missing from the web build' && exit 1)

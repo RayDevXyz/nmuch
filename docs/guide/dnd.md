@@ -80,8 +80,9 @@ The **campaign page** shows the overview:
 Play a published adventure (*Lost Mine of Phandelver*, *Curse of Strahd*…) from the copy in your
 5etools, with the whole book in the campaign.
 
-- **A new campaign:** type **`/adventure`** (**New campaign from an adventure**) in any page.
-  The campaign is named after the adventure.
+- **A new campaign:** **Import adventure** on the Campaigns database (next to **New
+  campaign**), or type **`/adventure`** (**New campaign from an adventure**) in any page. The
+  campaign is named after the adventure.
 - **The campaign you're in:** **Load an adventure** on the campaign's page.
 
 Choose the adventure (its storyline, levels and year show beside it). Before loading, a preview

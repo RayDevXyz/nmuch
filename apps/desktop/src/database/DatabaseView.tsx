@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpDown, ChevronDown, Filter as FilterIcon, FolderInput, LayoutGrid, Play, Plus, RefreshCw, Settings2, Sparkles, SquareKanban, Table2 } from 'lucide-react'
+import { ArrowUpDown, BookOpen, ChevronDown, Filter as FilterIcon, FolderInput, LayoutGrid, Play, Plus, RefreshCw, Settings2, Sparkles, SquareKanban, Table2 } from 'lucide-react'
 import { MenuList, Popover } from '../components/Popover'
 import { uid } from '../lib/id'
 import { openPage } from '../state/actions'
@@ -11,6 +11,7 @@ import { paraShown, ParaRowActions } from '../para/ParaRow'
 import { applyDatabaseTemplate } from '../templates/apply'
 import { NewRowMenu } from './NewRowMenu'
 import { useRoles } from '../dnd/api'
+import { openAdventure } from '../dnd/AdventureDialog'
 import { openCharacterWizard } from '../dnd/CharacterWizard'
 import { dndSlashExtras } from '../dnd/slash'
 import { AddPropertyMenu, anchorOf, FilterMenu, PropertyMenu, SortMenu, ViewSettingsMenu, type Anchor } from './menus'
@@ -138,6 +139,11 @@ export function DatabaseView({
             {dndRole === 'campaigns' && (
               <button className="db-tool" onClick={() => dndSlashExtras.find((x) => x.id === 'dnd-campaign')!.run(null as never)}>
                 <Sparkles size={13} /> New campaign
+              </button>
+            )}
+            {dndRole === 'campaigns' && (
+              <button className="db-tool" title="A published adventure from your 5etools as a new campaign: chapters, NPCs, locations, story arcs, battle maps" onClick={() => openAdventure({ campaignId: null })}>
+                <BookOpen size={13} /> Import adventure
               </button>
             )}
             {course?.role === 'courses' && (

@@ -624,3 +624,17 @@ input.cs-stat-value:focus { outline: 1px solid var(--dnd-gold); }
 .cw-more { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--dnd-gold-bright); font: inherit; font-style: normal; font-size: 13px; text-decoration: underline dotted; cursor: pointer; }
 .cw-about { margin-top: 8px; max-height: 340px; overflow-y: auto; padding: 10px 14px; border: 1px solid var(--dnd-line); border-left: 2px solid var(--dnd-gold); background: rgba(201, 164, 92, 0.05); color: var(--dnd-text); font-size: 15px; line-height: 1.5; }
 .cw-about .fv-props { margin-bottom: 8px; }
+
+/* ---- Load an adventure (AdventureDialog.tsx) */
+.adv .adv-list { max-height: 260px; overflow-y: auto; }
+.adv-opts { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.adv-opts label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.adv-opts label input { margin-top: 4px; accent-color: #a8761f; }
+.adv-opts small { color: var(--dnd-ink-soft); }
+.adv-chapters { margin: 6px 0 0; padding-left: 1.4em; max-height: 220px; overflow-y: auto; font-size: 14px; }
+.adv-chapters li { margin: 2px 0; }
+.adv-chapters small { color: var(--dnd-ink-soft); }
+.adv-bar { height: 8px; margin: 10px 0; border: 1px solid var(--dnd-rule, #b39467); background: rgba(0, 0, 0, 0.06); }
+.adv-bar span { display: block; height: 100%; background: linear-gradient(90deg, #a8761f, #d4a74f); transition: width 0.3s; }
+.adv-error { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid #a33a22; background: rgba(163, 58, 34, 0.08); color: #7d2a17; }
+.adv-done ul { margin: 6px 0 12px; padding-left: 1.2em; }

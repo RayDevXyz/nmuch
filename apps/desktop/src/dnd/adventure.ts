@@ -151,7 +151,7 @@ function chapterTitle(a: Adventure, i: number, section: Raw): string {
 /** Chapters that aren't the story: no places or beats from them (the appendix's monsters, say). */
 function storyChapter(a: Adventure, i: number, section: Raw): boolean {
   if (a.chapters[i]?.ordinal?.type === 'appendix') return false
-  return !/^(appendix|credits|introduction|preface|foreword|index|acknowledg|about the|afterword)/i.test(String(section.name ?? a.chapters[i]?.name ?? ''))
+  return !/^(appendix|credits|introduction|preface|foreword|index|acknowledg|about the|afterword|welcome to|how to (use|run)|poster maps?|handouts?|printable|sidekicks?|creatures|monsters|magic items|dramatis personae|running the adventure|maps?$)/i.test(String(section.name ?? a.chapters[i]?.name ?? ''))
 }
 
 /** Parts of a chapter that are about running it, not places or events in the story. */
@@ -193,23 +193,54 @@ function mapsIn(x: unknown): Raw[] {
 
 function locationKind(name: string, s: Raw): PlanLocation['kind'] {
   if (/\b(town|city|port|harbou?r|district|quarter|market)\b/i.test(name)) return 'city'
-  if (/\b(village|hamlet|farm|mill|inn|tavern)\b/i.test(name)) return 'village'
+  if (/\b(village|hamlet|farm|ranch|mill|inn|tavern)\b/i.test(name)) return 'village'
   if (/\b(forest|woods|swamp|marsh|mountain|peak|valley|lake|river|island|trail|road|pass)\b/i.test(name)) return 'wilderness'
   if (mapsIn(s).length || (s.entries as unknown[]).some((e) => named(e) && AREA.test(e.name))) return 'dungeon'
-  if (/\b(keep|castle|fort|fortress|hideout|lair|caves?|caverns?|crypt|tomb|temple|tower|manor|mansion|ruins?|mines?|dungeon|citadel|vault|barrow|catacombs?|sewers?|sanctum|wreck|pit)\b/i.test(name)) return 'dungeon'
+  if (/\b(keep|castle|fort|fortress|hold|hideout|lair|caves?|caverns?|crypt|tomb|temple|tower|manor|mansion|manse|lodge|ruins?|mines?|excavation|dungeon|citadel|vault|barrow|catacombs?|sewers?|sanctum|wreck|pit)\b/i.test(name)) return 'dungeon'
   return 'landmark'
 }
 
 /** Is this part of a chapter a place (it has a map, numbered areas, or a place's name)? */
+/** Headings that tell what happens or how to run it, not where: "Starting the Adventure", "Life in the Citadel". */
+const NOT_A_PLACE =
+  /^(welcome|starting|entering|exploring|using|life|groups|traveling|travelling|venturing|returning|revealing|visiting|mayhem|chaos|peril|death|fire|night|on the|to the|to |in the|back|beyond|arrival|after|before|across|into|leaving|escaping|meeting|legends|features|noteworthy|concord|surprise|storm|lingering|spirit of|cycle|the way)\b|\b(adventures?|defenses|investigations|games|sites|features|lore|expedition|plot|identity|plea|fate|challenge|confrontation|ambush|attack|battle|fight|encounters?|showdown|chase|heist|rescue|escape|assault|raid|duel|trap)$|^(bound|reaching|survivors|the (return|end|journey)|encounter \d+|approaching|travel|traveling|travelling|arrival|navigating|inside|destroy|dying|setting|your|surviving|outside|card|where|when|leaving|counterattack|preparations|the city's|history|infiltrating|quest|conquering|airship|path to|rise of|dwellers)\b|^navigation$|\b(guardians|keys|splendors|proper|map|brawl|reading|events|denizens|inhabitants|roster|reinforcements|interior|begins|clue|watch|celebrations)$|\blocation in\b/i
+
+/** Sections that hold the chapter's own place: "Areas of Vallaki", "Location Overview", "Camp Locations". */
+const CHAPTER_PLACE = /^((areas?|locations?) (of|in)\b.+|location overview|keyed locations|.+\blocations|.+\bdescriptions)$/i
+const GENERIC_PLACE = /^(village|town|city|castle|windmill|mansion|tower|temple|hill|den|pass|ruins|winery|alley|manor|keep|caves?|camp|mine|lodge|hold|ranch|barrow|excavation|shrine|lighthouse|manse|vineyard|hideout|lair|dungeon|complex|estate|villa|fortress|citadel)$/i
+
+/** The page title of a place, in a chapter: "Areas of Vallaki" is Vallaki, "Location Overview" the chapter's place. */
+function placeTitle(p: Raw, chapterName: string): string {
+  const name = String(p.name).trim()
+  const areas = /^(?:areas?|locations?) (?:of|in) (?:the )?(.+)$/i.exec(name)
+  const chapterPlace = chapterName.replace(/^(chapter|part|episode)\s+\S+:\s*/i, '').trim()
+  if (areas) return GENERIC_PLACE.test(areas[1].trim()) ? chapterPlace : areas[1].trim()
+  if (CHAPTER_PLACE.test(name)) return chapterPlace
+  return placeName(name)
+}
+
 function isPlace(s: Raw): boolean {
+  if (named(s) && CHAPTER_PLACE.test(s.name.trim())) return true
   if (!named(s) || GENERIC.test(s.name.trim()) || AREA.test(s.name) || /^(the )?(dungeon master|forgotten realms|sword coast)$/i.test(s.name.trim())) return false
+  // A gazetteer is a land: its region.
+  if (/\sgazetteer$/i.test(s.name.trim())) return true
+  if (NOT_A_PLACE.test(s.name.trim().replace(/\s*\([^)]*\)$/, ''))) return false
   const areas = (s.entries as unknown[]).filter((e) => named(e) && AREA.test(e.name)).length
   return mapsIn(s).length > 0 || areas >= 2 || PLACE.test(s.name)
 }
 
+/** A place's name as its page is titled: "Siabsungkoh Gazetteer" is Siabsungkoh, "Old Tower: Spring" the Old Tower. */
+const placeName = (name: string) =>
+  name
+    .trim()
+    .replace(/\s*\((day|night|dawn|dusk|spring|summer|autumn|fall|winter|[^)]*version)\)$/i, '')
+    .replace(/:\s*(spring|summer|autumn|fall|winter|day|night|dawn|dusk)$/i, '')
+    .replace(/\s+gazetteer$/i, '')
+    .trim()
+
 /** The places in a chapter: its parts (and their parts) that are places, outermost first. */
 /** A place's name for matching: "The Stonehill Inn" is "Stonehill Inn". */
-const placeKey = (name: string) => name.trim().toLowerCase().replace(/^the\s+/, '')
+const placeKey = (name: string) => placeName(name).toLowerCase().replace(/^the\s+/, '')
 
 function placesIn(chapter: Raw): Raw[] {
   const out: Raw[] = []
@@ -243,6 +274,8 @@ export async function planAdventure(a: Adventure): Promise<AdventurePlan> {
   const [text, monsters] = await Promise.all([adventureText(a), allEntries('monster').catch(() => [])])
   const sections = text.filter((s) => s && typeof s === 'object')
   const bySource = new Map(monsters.map((m) => [`${m.name.toLowerCase()}|${m.source.toLowerCase()}`, m]))
+  // This book's own creatures, by name (their sections aren't story beats).
+  const creatureNames = new Set(monsters.filter((m) => m.source.toLowerCase() === a.source.toLowerCase()).map((m) => m.name.toLowerCase()))
   const npcs = new Map<string, PlanNpc>()
   const locations: PlanLocation[] = []
   const maps: PlanMap[] = []
@@ -261,17 +294,20 @@ export async function planAdventure(a: Adventure): Promise<AdventurePlan> {
     const story = storyChapter(a, i, sec)
     const places = story ? placesIn(sec) : []
     for (const p of places)
-      if (!locations.some((l) => placeKey(l.name) === placeKey(p.name)))
-        locations.push({ name: p.name.trim(), kind: locationKind(p.name, p), chapter: title, areas: (p.entries as unknown[]).filter((e) => named(e) && AREA.test(e.name)).length, maps: mapsIn(p).length })
+      if (!locations.some((l) => placeKey(l.name) === placeKey(placeTitle(p, String(sec.name)))))
+        locations.push({ name: placeTitle(p, String(sec.name)), kind: /\sgazetteer$/i.test(p.name.trim()) ? 'region' : locationKind(CHAPTER_PLACE.test(String(p.name).trim()) ? `${placeTitle(p, String(sec.name))} ${String(sec.name)}` : placeTitle(p, String(sec.name)), p), chapter: title, areas: (p.entries as unknown[]).filter((e) => named(e) && AREA.test(e.name)).length, maps: mapsIn(p).length })
     for (const m of mapsIn(sec)) maps.push({ title: String(m.title ?? 'Map'), path: String(m.href.path), chapter: title, width: m.width, height: m.height, grid: m.grid?.size ? m.grid : undefined })
     walk(sec, (o) => o.type === 'image' && o.href?.type === 'internal' && o.imageType !== 'mapPlayer' && pictures++)
     // The chapter's main parts are its beats, with who and where they involve.
-    const parts = story ? ((sec.entries ?? []) as unknown[]).filter((e): e is Raw => named(e) && !GENERIC.test(e.name.trim()) && !AREA.test(e.name)) : []
+    // Not a gazetteer, nor a creature's own section (its lore and stat block).
+    const parts = story
+      ? ((sec.entries ?? []) as unknown[]).filter((e): e is Raw => named(e) && !GENERIC.test(e.name.trim()) && !AREA.test(e.name) && !/\sgazetteer$/i.test(e.name.trim()) && !creatureNames.has(e.name.trim().toLowerCase()) && !creatureNames.has(e.name.trim().toLowerCase().replace(/s$/, '')) && !creatureNames.has(e.name.trim().toLowerCase().replace(/es$/, '')))
+      : []
     const beats = parts.slice(0, 16).map((p) => ({
       title: String(p.name).trim(),
       notes: firstSentence(p),
       npcs: [...new Set(creaturesIn(p).map((c) => bySource.get(`${c.name.toLowerCase()}|${c.source.toLowerCase()}`)).filter((m) => m && (m.raw.isNpc || m.raw.isNamedCreature)).map((m) => m!.name))],
-      locations: [...(isPlace(p) ? [p.name.trim()] : []), ...placesIn({ entries: p.entries }).map((x) => String(x.name).trim())].map((n) => locations.find((l) => placeKey(l.name) === placeKey(n))?.name ?? n),
+      locations: [...(isPlace(p) ? [placeTitle(p, String(sec.name))] : []), ...placesIn({ entries: p.entries }).map((x) => placeTitle(x, String(sec.name)))].map((n) => locations.find((l) => placeKey(l.name) === placeKey(n))?.name ?? n),
     }))
     // A chapter that is one place (all numbered areas, like a dungeon): the place, and one beat.
     const whole = story && !places.length && isPlace(sec)
@@ -459,19 +495,27 @@ export async function importAdventure(campaignId: string, plan: AdventurePlan, o
   const npcIds = new Map<string, string>()
   const made: { id: string; write: () => Promise<void> }[] = []
 
-  const locSections = new Map<string, { raw: Raw; chapter: string }>()
+  // Each place's sections (a chapter's "Location Overview" and its "Camp Locations" are one place).
+  const locSections = new Map<string, { raws: Raw[]; chapter: string }>()
   plan.sections.forEach((sec, i) => {
-    if (storyChapter(a, i, sec)) for (const p of placesIn(sec)) if (!locSections.has(placeKey(p.name))) locSections.set(placeKey(p.name), { raw: p, chapter: plan.chapters[i].title })
+    if (!storyChapter(a, i, sec)) return
+    for (const p of placesIn(sec)) {
+      const k = placeKey(placeTitle(p, String(sec.name)))
+      const at = locSections.get(k)
+      if (at) at.raws.push(p)
+      else locSections.set(k, { raws: [p], chapter: plan.chapters[i].title })
+    }
   })
   const locIds = new Map<string, string>()
   if (opts.locations)
     for (const l of plan.locations) {
       const key = placeKey(l.name)
       const sec = locSections.get(key)
-      if (sec) {
-        md.places.add(sec.raw)
-        md.links.set(sec.raw.name.trim().toLowerCase(), l.name)
-      }
+      if (sec)
+        for (const raw of sec.raws) {
+          md.places.add(raw)
+          md.links.set(String(raw.name).trim().toLowerCase(), l.name)
+        }
       md.links.set(l.name.toLowerCase(), l.name)
       const existing = has(l.name)
       if (existing) {
@@ -486,7 +530,13 @@ export async function importAdventure(campaignId: string, plan: AdventurePlan, o
         id,
         write: async () => {
           step(`Writing ${l.name}`)
-          if (sec) await writePage(id, [`*${sec.chapter}, [[${a.name}]]*`, '', ...toMarkdown(sec.raw.entries, md, 0)].join('\n'), md, titles)
+          if (sec)
+            await writePage(
+              id,
+              [`*${sec.chapter}, [[${a.name}]]*`, '', ...sec.raws.flatMap((raw) => (sec.raws.length > 1 || placeKey(String(raw.name)) !== placeKey(l.name) ? [`## ${inline(String(raw.name), md)}`, '', ...toMarkdown(raw.entries, md, 1)] : toMarkdown(raw.entries, md, 0)))].join('\n'),
+              md,
+              titles,
+            )
           // A whole chapter: its page holds the text, this one points to it.
           else if (l.whole) await writePage(id, [`*[[${l.chapter}]] of [[${a.name}]] takes place here: ${l.areas} areas${l.maps ? `, ${l.maps} map${l.maps > 1 ? 's' : ''}` : ''}.*`, ''].join('\n'), md, titles)
         },
@@ -503,7 +553,7 @@ export async function importAdventure(campaignId: string, plan: AdventurePlan, o
       }
       const id = uid()
       // Where they're first met, when that's one of the places.
-      const where = [...locSections.entries()].find(([, s]) => creaturesIn(s.raw).some((c) => c.name.toLowerCase() === key))
+      const where = [...locSections.entries()].find(([, s]) => s.raws.some((raw) => creaturesIn(raw).some((c) => c.name.toLowerCase() === key)))
       const values: Record<string, unknown> = {}
       if (where && locRel && locIds.get(where[0])) values[locRel] = [locIds.get(where[0])]
       await createRow(parts.npcs, id, n.name, values)

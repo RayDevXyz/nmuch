@@ -37,6 +37,27 @@ rebuild the table image by hand, open **Actions → Build & publish the table im
 To update, push to `main`, wait for the GitHub Action, then update or recreate the containers in
 Cosmos so they pull the new `latest` images.
 
+## Updates
+
+BrainWaves checks for a new version when it opens, every half hour, and when you come back to
+it. **Check for updates** is in the app menu (the logo at the top left; on a phone, ↻ in the
+menu), with the version you run beside it.
+
+- **"A new version of BrainWaves is ready" → Update now:** your server already runs a newer
+  version than the window you have open. Update now reloads into it. This works the same in
+  the browser, in the app installed on your desktop and on Android.
+- **"A new version of BrainWaves is on GitHub":** `main` has changes your server hasn't
+  installed yet. **What's new** shows them. The app can't update your server: update or
+  recreate the BrainWaves container in Cosmos (or `docker compose pull && docker compose up -d`).
+  If your setup can update containers automatically, a tool such as Watchtower does this.
+  After that, the app offers **Update now**.
+
+✕ hides the message for 12 hours. The version is the commit the image was built from: the
+GitHub Action passes it in as `GIT_SHA`, and the server publishes it at `/version.json`.
+GitHub's main branch is read from `api.github.com` (no login, so the repository must be
+public). To check another repository, such as your fork, build with `VITE_UPDATE_REPO=owner/name`.
+Self-built images without `GIT_SHA` don't check GitHub.
+
 ## With Docker Compose (any server)
 
 ```sh

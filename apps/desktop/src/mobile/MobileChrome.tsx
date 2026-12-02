@@ -23,6 +23,7 @@ import {
   MoreHorizontal,
   Plus,
   Redo2,
+  RefreshCw,
   Search,
   Settings,
   Slash,
@@ -44,6 +45,7 @@ import { AccountDialog } from '../auth/Account'
 import { hostedUser } from '../state/hosted'
 import { inboxPage } from './share'
 import { useInstall } from './pwa'
+import { BUILD, checkNow, shortSha, updatesAvailable } from '../lib/updates'
 
 /* ------------------------------------------------------------------ */
 /* What has the keyboard: a note editor, another text field, or nothing */
@@ -374,6 +376,11 @@ export function DrawerHead() {
         {canInstall && (
           <button className="m-icon" aria-label="Install app" onClick={() => void install()}>
             <Smartphone />
+          </button>
+        )}
+        {updatesAvailable() && (
+          <button className="m-icon" aria-label={`Check for updates (version ${shortSha(BUILD.sha)})`} title={`Version ${shortSha(BUILD.sha)}: check for updates`} onClick={() => void checkNow()}>
+            <RefreshCw />
           </button>
         )}
         <button className="m-icon" aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={() => setState({ theme: getState().theme === 'dark' ? 'light' : 'dark' })}>

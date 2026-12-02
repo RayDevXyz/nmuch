@@ -31,12 +31,16 @@ import { SaveToBurrowHost } from './burrow/Save'
 import { flushShares, inboxPage, readShare, ShareSheet } from './mobile/share'
 import { isNarrow, useNarrow } from './mobile/narrow'
 import { MobileBottom } from './mobile/MobileChrome'
+import { useBackButton } from './lib/backButton'
+import { UpdateBanner } from './components/UpdateBanner'
 
 export default function App() {
   const ready = useApp((s) => s.ready)
   // Phones: the sidebar is a drawer over the page; it closes once a page is open.
   const narrow = useNarrow()
   const activeId = useApp((s) => s.activeId)
+  // Back (the browser's, Android's) goes to the page before, not out of BrainWaves.
+  useBackButton()
   useEffect(() => {
     if (narrow) setState({ rightOpen: false })
   }, [narrow])
@@ -208,6 +212,7 @@ export default function App() {
       <TemplateDialog />
       <ParaDialogs />
       <PublishHost />
+      <UpdateBanner />
       <ScreenHost />
       <AdventureHost />
       <CalloutStyleMenu />

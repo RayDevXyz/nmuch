@@ -8,23 +8,17 @@
 <link rel="stylesheet" href="/assets/table.css" />
 </head>
 <body>
-<!-- Joining -->
+<!-- Home: signing in, your campaigns, joining (account.js) -->
 <section id="join" class="screen">
-  <div class="join-card">
-    <div class="sigil">⚔</div>
-    <h1>Join the table</h1>
-    <p class="muted">Your dungeon master shares a link or a table code.</p>
-    <label>Table code<input id="join-code" autocomplete="off" spellcheck="false" placeholder="e.g. Xk29Pq7Lm4" /></label>
-    <label>Your name<input id="join-name" autocomplete="nickname" placeholder="e.g. Ray" maxlength="40" /></label>
-    <button id="join-go" class="gold">Take a seat</button>
-    <p id="join-error" class="error"></p>
-  </div>
+  <div id="home"></div>
+  <p id="join-error" class="error"></p>
 </section>
 
 <!-- The table -->
 <section id="table" class="screen view-table" hidden>
   <canvas id="map"></canvas>
   <header class="bar">
+    <a id="home-link" class="home-link" href="/" title="Your campaigns" hidden>⌂</a>
     <span class="room" id="room-name">Table</span>
     <nav class="hub-tabs" aria-label="Hub">
       <button data-tab="table" class="on"><span>⚔</span>Map</button>
@@ -32,6 +26,7 @@
       <button data-tab="party" class="mobile-only"><span>🎲</span>Party</button>
       <button data-tab="journal"><span>📜</span>Journal<i id="tab-journal-dot" class="dot" hidden></i></button>
       <button data-tab="compendium"><span>📖</span>Compendium</button>
+      <button data-tab="sessions"><span>📅</span>Sessions<i id="tab-sessions-dot" class="dot" hidden></i></button>
     </nav>
     <span class="grow"></span>
     <span id="dm-status" class="dm off">DM away</span>
@@ -64,6 +59,11 @@
         <div id="comp-entry"><div class="jp-empty">📖<p>Search, then choose an entry to read it.</p></div></div>
       </div>
     </div>
+  </section>
+
+  <!-- Planning the next session (planner.js) -->
+  <section id="view-sessions" class="hub-view" hidden>
+    <div class="hub-read ses-page" id="sessions"></div>
   </section>
 
   <!-- Your characters -->
@@ -118,5 +118,7 @@
 <script src="/assets/table.js"></script>
 <script src="/assets/characters.js"></script>
 <script src="/assets/hub.js"></script>
+<script src="/assets/planner.js"></script>
+<script src="/assets/account.js"></script>
 </body>
 </html>

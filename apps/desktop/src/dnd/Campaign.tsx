@@ -2,6 +2,7 @@ import { BookOpen, Compass, Flag, Globe, Map as MapIcon, MessageSquare, Plus, Ra
 import { openGemini } from '../gemini/GeminiDialog'
 import { openScreen } from '../screen/ScreenDialog'
 import { openAdventure } from './AdventureDialog'
+import { SessionPlanner } from './SessionPlanner'
 import { useEffect, useMemo, useState } from 'react'
 import { setValue, createRow } from '../database/api'
 import { RowProperties } from '../database/DatabaseView'
@@ -94,6 +95,7 @@ export function CampaignOverview({ campaignId }: { campaignId: string }) {
             </button>
           </nav>
           <div className="cp-grid">
+            <SessionPlanner campaignId={campaignId} sessionsDb={parts.sessions} panel={Panel} />
             <Party campaignId={campaignId} w={w} />
             <Story campaignId={campaignId} beatsDb={parts.beats} />
             <Sessions db={parts.sessions} />

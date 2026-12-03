@@ -215,3 +215,33 @@ export async function unpublishPage(pageId: string): Promise<void> {
     return s.flush()
   })
 }
+
+// ---------------------------------------------------------------- planning the next session
+
+export interface PlannerAnswer {
+  name: string
+  answer: 'yes' | 'maybe' | 'no'
+}
+export interface PlannerDate {
+  id: string
+  /** ms since 1970 */
+  at: number
+  note: string
+  answers: PlannerAnswer[]
+}
+export interface Planner {
+  proposals: PlannerDate[]
+  chosen: { at: number; note: string } | null
+}
+
+/** The dates proposed for the next session, with players' answers (from the table server). */
+export async function getPlanner(campaignId: string): Promise<Planner> {
+  const room = await ensureRoom(campaignId)
+  return send<Planner>('GET', `/api/rooms/${room}/planner`)
+}
+
+/** Propose dates (answers stay for the ones kept) and set the one chosen. */
+export async function setPlanner(campaignId: string, proposals: { id?: string; at: number; note: string }[], chosen: { at: number; note: string } | null): Promise<Planner> {
+  const room = await ensureRoom(campaignId)
+  return send<Planner>('PUT', `/api/rooms/${room}/planner`, JSON.stringify({ proposals, chosen }))
+}

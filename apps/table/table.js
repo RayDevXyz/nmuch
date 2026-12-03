@@ -8,21 +8,8 @@
 
   // ---------- joining
 
-  const pathCode = (location.pathname.match(/^\/join\/([A-Za-z0-9]+)/) || [])[1] || ''
-  $('join-code').value = pathCode
-  try { $('join-name').value = localStorage.getItem('bw-table-name') || '' } catch {}
-  ;(pathCode ? $('join-name') : $('join-code')).focus()
-  const go = () => {
-    const code = $('join-code').value.trim()
-    const name = $('join-name').value.trim()
-    if (!/^[A-Za-z0-9]{6,32}$/.test(code)) return ($('join-error').textContent = 'That table code looks wrong.')
-    if (!name) return ($('join-error').textContent = 'Tell the table your name.')
-    try { localStorage.setItem('bw-table-name', name) } catch {}
-    if (location.pathname !== `/join/${code}`) history.replaceState(null, '', `/join/${code}`)
-    connect(code, name)
-  }
-  $('join-go').onclick = go
-  for (const id of ['join-code', 'join-name']) $(id).addEventListener('keydown', (e) => e.key === 'Enter' && go())
+  // The home page (signing in, your campaigns, a guest's name) is account.js; it calls
+  // window.bwTable.connect(code, name) to sit down at a campaign's table.
 
   // ---------- state
 
@@ -52,7 +39,10 @@
 
   function connect(code, name) {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    ws = new WebSocket(`${proto}://${location.host}/ws/${code}?name=${encodeURIComponent(name)}&pid=${playerId()}`)
+    // Signed in: the account's session says who you are (on any device).
+    let token = ''
+    try { token = localStorage.getItem('bw-table-token') || '' } catch {}
+    ws = new WebSocket(`${proto}://${location.host}/ws/${code}?name=${encodeURIComponent(name)}&pid=${playerId()}${token ? `&token=${encodeURIComponent(token)}` : ''}`)
     ws.onopen = () => {
       $('join').hidden = true
       $('table').hidden = false
@@ -69,11 +59,12 @@
     }
   }
   const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m))
-  window.bwTable = { send: (m) => send(m), toast: (m) => toast(m) }
+  window.bwTable = { send: (m) => send(m), toast: (m) => toast(m), connect: (code, name) => connect(code, name), me: () => me }
 
   function onMessage(m) {
     window.bwCharacters?.onMessage(m)
     window.bwHub?.onMessage(m)
+    window.bwPlanner?.onMessage(m)
     if (m.t === 'party' || m.t === 'welcome') setTimeout(autoClaim)
     switch (m.t) {
       case 'welcome':

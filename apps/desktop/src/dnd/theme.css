@@ -638,3 +638,29 @@ input.cs-stat-value:focus { outline: 1px solid var(--dnd-gold); }
 .adv-bar span { display: block; height: 100%; background: linear-gradient(90deg, #a8761f, #d4a74f); transition: width 0.3s; }
 .adv-error { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid #a33a22; background: rgba(163, 58, 34, 0.08); color: #7d2a17; }
 .adv-done ul { margin: 6px 0 12px; padding-left: 1.2em; }
+
+/* ---- Next session (SessionPlanner.tsx) */
+.sp-deadline { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 34px 10px 12px; margin-bottom: 10px; border: 1px solid #6a5636; background: rgba(201, 164, 92, 0.1); }
+.sp-deadline.soon { border-color: #c9a45c; }
+.sp-deadline.urgent { border-color: #c0573a; background: rgba(192, 87, 58, 0.12); }
+.sp-label { font-family: var(--dnd-title); font-size: 10.5px; letter-spacing: 0.12em; color: var(--dnd-gold); text-transform: uppercase; }
+.sp-deadline strong { font-family: var(--dnd-title); font-weight: 500; font-size: 18px; color: #efe2c3; }
+.sp-count { font-size: 15px; color: var(--dnd-gold-bright); }
+.sp-deadline.urgent .sp-count { color: #e9a58f; }
+.sp-note { color: var(--dnd-muted); font-style: italic; font-size: 14px; }
+.sp-x { border: 0; background: transparent; color: var(--dnd-muted); cursor: pointer; padding: 4px; }
+.sp-x:hover { color: #e9a58f; }
+.sp-deadline .sp-x { position: absolute; top: 6px; right: 6px; }
+.sp-add { margin-bottom: 10px; flex-wrap: wrap; }
+.sp-add input[type='datetime-local'] { color-scheme: dark; }
+.sp-dates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sp-dates li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 7px 10px; border: 1px solid #4a3e2d; background: #1b1611; }
+.sp-when b { font-family: var(--dnd-title); font-weight: 500; color: #efe2c3; }
+.sp-when small { color: var(--dnd-muted); }
+.sp-answers { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13px; }
+.sp-tally { color: var(--dnd-muted); }
+.sp-tally i { font-style: normal; }
+.sp-tally .yes, .sp-who.yes { color: #8fb06a; }
+.sp-tally .maybe, .sp-who.maybe { color: #d9b45c; }
+.sp-tally .no, .sp-who.no { color: #c0735c; text-decoration: line-through; }
+.sp-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 2px; }

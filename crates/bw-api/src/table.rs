@@ -68,7 +68,7 @@ fn hub_path(path: &str) -> bool {
     let tail: Vec<&str> = parts.collect();
     let id_ok = |s: &str| (1..=64).contains(&s.len()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
     match tail.as_slice() {
-        ["compendium"] | ["journal"] => true,
+        ["compendium"] | ["journal"] | ["planner"] => true,
         ["compendium", cat] => cat.chars().all(|c| c.is_ascii_lowercase()) && !cat.is_empty() && cat.len() < 20,
         ["journal", id] => id_ok(id),
         _ => false,
@@ -130,6 +130,7 @@ mod tests {
         assert!(hub_path("/api/rooms/AbCdEf1234/compendium"));
         assert!(hub_path("/api/rooms/AbCdEf1234/compendium/spell"));
         assert!(hub_path("/api/rooms/AbCdEf1234/journal/page-1"));
+        assert!(hub_path("/api/rooms/AbCdEf1234/planner"));
         assert!(!hub_path("/api/rooms"));
         assert!(!hub_path("/api/rooms/AbCdEf1234/image/abc"));
         assert!(!hub_path("/api/rooms/AbCdEf1234/journal/../../x"));

@@ -482,3 +482,15 @@ button.link { border: 0; background: none; color: var(--muted); text-decoration:
 .ses-who { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); }
 .who-yes { color: #4f7f3a; } .who-maybe { color: #9a6d1f; } .who-no { color: #8f2a18; text-decoration: line-through; }
 @media (max-width: 760px) { .ses-item { grid-template-columns: 1fr; } .ses-answer { justify-self: start; } }
+/* The home page's card, centered on every screen (the #home wrapper spans the page). */
+#home { width: 100%; display: flex; justify-content: center; }
+#home .join-card, #home .home-card { width: min(400px, calc(100% - 24px)); margin: auto; }
+#home .home-card { width: min(640px, calc(100% - 24px)); }
+.join-card label .muted.small, .join-card label small { font-family: var(--body); font-size: 12px; letter-spacing: 0; text-transform: none; }
+@media (max-width: 480px) {
+  #join { align-items: start; padding: 16px 0; }
+  .join-card, .home-card { padding: 20px 16px 14px; }
+  .join-card h1 { font-size: 20px; }
+}
+.join-card .auth-tabs button { margin-top: 0; width: auto; }
+.join-card form .error { margin: 8px 0 0; }

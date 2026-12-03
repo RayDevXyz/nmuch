@@ -63,7 +63,7 @@
               : `<label>Your name<input name="name" autocomplete="username" maxlength="40" value="${esc(store.get('bw-table-name'))}" placeholder="e.g. Ray" /></label>
                  <label>Password<input name="password" type="password" autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}" placeholder="${mode === 'signin' ? '' : 'at least 8 characters'}" /></label>`
           }
-          ${!invite ? `<label>Table code <span class="muted small">(new campaign? optional)</span><input name="code" autocomplete="off" spellcheck="false" placeholder="e.g. Xk29Pq7Lm4" /></label>` : ''}
+          ${!invite ? `<label>Table code <small>(optional: a campaign you haven’t joined yet)</small><input name="code" autocomplete="off" spellcheck="false" placeholder="e.g. Xk29Pq7Lm4" /></label>` : ''}
           <button class="gold" type="submit">${mode === 'guest' ? 'Take a seat' : mode === 'signin' ? 'Sign in' : invite ? 'Make my account and sit down' : 'Make my account'}</button>
           <p class="error">${esc(error)}</p>
         </form>

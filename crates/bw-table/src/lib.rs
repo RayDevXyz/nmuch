@@ -19,7 +19,12 @@
 //! room's *rules*) and submit them; the DM approves them in BrainWaves (which makes the
 //! character) or sends them back with a note. Players then see their approved characters'
 //! sheets (BrainWaves sends the *party*). A player is known by a random id their browser keeps
-//! (`pid`), so their characters follow them from visit to visit without accounts.
+//! (`pid`), so their characters follow them from visit to visit. Players may also make an
+//! account (`accounts.rs`): signed in, they find their campaigns and characters on any device
+//! (`GET /api/me`), and the account's pid is theirs everywhere.
+//!
+//! The DM proposes dates for the next session (`PUT /api/rooms/<room>/planner`, from
+//! BrainWaves); players answer each yes, maybe or no; the date the DM picks is the next session.
 //!
 //! The room is also the players' **hub**: BrainWaves publishes a **compendium** (the
 //! player-facing part of the DM's 5etools: spells, items, races, classes, backgrounds, feats,
@@ -35,6 +40,7 @@
 //! character submissions, the compendium and the journal are saved under the data folder, so a
 //! restart doesn't lose the game.
 
+pub mod accounts;
 pub mod dice;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -91,6 +97,8 @@ struct Inner {
     dm_key: String,
     rooms: Mutex<HashMap<String, Room>>,
     next_conn: AtomicU64,
+    /// Players' accounts (never held while `rooms` is locked, and the other way round).
+    accounts: Mutex<accounts::Store>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -107,8 +115,11 @@ struct Saved {
     party: Vec<Value>,
     /// Characters players submitted: `{ id, pid, player, character, status, note, at, characterId }`.
     submissions: Vec<Value>,
-    /// Character id → the player (pid) it belongs to (set when the DM approves a submission).
+    /// Character id → the player (pid) it belongs to (set when the DM approves a submission,
+    /// or assigns it in BrainWaves).
     owners: BTreeMap<String, String>,
+    /// Players who joined this campaign (pid → who they are), so the DM can give them characters.
+    members: BTreeMap<String, Member>,
     /// The published compendium: `{ publishedAt, sources, counts: { category: n } }` (the
     /// entries themselves are files next to the room's).
     compendium: Value,
@@ -116,9 +127,49 @@ struct Saved {
     journal: Vec<Value>,
     /// What the DM shows on the table's screen (a TV): `{ mode, title, slide, saver, effect }`.
     screen: Value,
+    /// Planning the next session: dates the DM proposes, players' answers, the date chosen.
+    planner: Planner,
     /// Level ups players chose for their characters, one per character:
     /// `{ id (the character), pid, player, name, level, choice, status, note, at }`.
     levelups: Vec<Value>,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+struct Member {
+    /// What BrainWaves sees instead of the pid (a pid is a guest's only key).
+    id: String,
+    name: String,
+    /// Signed in with an account (else a guest, known by one browser).
+    account: bool,
+    /// Last joined, in ms.
+    seen: u64,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+struct Planner {
+    proposals: Vec<Proposal>,
+    /// Player (pid) → their name and answers (proposal id → yes, maybe or no).
+    votes: BTreeMap<String, Voter>,
+    /// The next session, once the DM chose its date.
+    chosen: Option<Proposal>,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+struct Proposal {
+    id: String,
+    /// When, in ms since 1970 (each page shows it in its own time zone).
+    at: u64,
+    note: String,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+struct Voter {
+    name: String,
+    answers: BTreeMap<String, String>,
 }
 
 struct Room {
@@ -174,7 +225,8 @@ impl AppState {
                 rooms.insert(code, Room { saved, conns: BTreeMap::new(), requests: BTreeMap::new(), dirty: false });
             }
         }
-        Ok(Self(Arc::new(Inner { data: cfg.data, dm_key: cfg.dm_key, rooms: Mutex::new(rooms), next_conn: AtomicU64::new(1) })))
+        let accounts = Mutex::new(accounts::Store::load(cfg.data.join("accounts.json")));
+        Ok(Self(Arc::new(Inner { data: cfg.data, dm_key: cfg.dm_key, rooms: Mutex::new(rooms), next_conn: AtomicU64::new(1), accounts })))
     }
 
     fn is_dm(&self, key: &str) -> bool {
@@ -233,6 +285,12 @@ pub fn router(state: AppState) -> Router {
             get(compendium_category).put(put_category).layer(DefaultBodyLimit::max(MAX_CATEGORY)),
         )
         .route("/api/rooms/{code}/journal", get(journal_list))
+        .route("/api/rooms/{code}/planner", get(planner_get).put(planner_put))
+        .route("/api/rooms/{code}/players", get(players_get).put(players_assign))
+        .route("/api/accounts", post(sign_up))
+        .route("/api/login", post(sign_in))
+        .route("/api/logout", post(sign_out))
+        .route("/api/me", get(me))
         .route(
             "/api/rooms/{code}/journal/{id}",
             get(journal_page).put(put_page).delete(remove_page).layer(DefaultBodyLimit::max(MAX_PAGE)),
@@ -269,6 +327,8 @@ async fn asset(Path(file): Path<String>) -> Response {
         "table.js" => (include_bytes!("../../../apps/table/table.js"), "text/javascript; charset=utf-8"),
         "characters.js" => (include_bytes!("../../../apps/table/characters.js"), "text/javascript; charset=utf-8"),
         "hub.js" => (include_bytes!("../../../apps/table/hub.js"), "text/javascript; charset=utf-8"),
+        "planner.js" => (include_bytes!("../../../apps/table/planner.js"), "text/javascript; charset=utf-8"),
+        "account.js" => (include_bytes!("../../../apps/table/account.js"), "text/javascript; charset=utf-8"),
         "table.css" => (include_bytes!("../../../apps/table/table.css"), "text/css; charset=utf-8"),
         "cinzel-500.woff2" => (include_bytes!("../../../apps/table/fonts/cinzel-latin-500-normal.woff2"), "font/woff2"),
         "cinzel-700.woff2" => (include_bytes!("../../../apps/table/fonts/cinzel-latin-700-normal.woff2"), "font/woff2"),
@@ -563,6 +623,8 @@ struct Join {
     pid: String,
     /// `1`: the table's screen (a TV), not a player.
     screen: String,
+    /// A signed-in player's session (their account's pid and name).
+    token: String,
 }
 
 async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query<Join>, up: WebSocketUpgrade) -> Response {
@@ -574,14 +636,31 @@ async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query
         return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
     }
     let name: String = if dm { "Dungeon Master".into() } else { q.name.trim().chars().take(40).collect() };
-    let name = if name.is_empty() { "Adventurer".to_string() } else { name };
-    let pid = (!dm && valid_pid(&q.pid)).then(|| q.pid.clone());
+    let mut name = if name.is_empty() { "Adventurer".to_string() } else { name };
+    let mut pid = (!dm && valid_pid(&q.pid)).then(|| q.pid.clone());
+    let mut account = false;
+    if !dm {
+        let mut accounts = s.0.accounts.lock().unwrap();
+        match accounts.by_token(&q.token, now_ms()).cloned() {
+            // Signed in: the account's id and name, and this campaign in their list.
+            Some(a) => {
+                pid = Some(a.pid.clone());
+                name = a.name.clone();
+                account = true;
+                accounts.joined(&a.id, &code);
+            }
+            // An account's id without its session: not that player.
+            None if pid.as_deref().is_some_and(|p| accounts.owns_pid(p)) => pid = None,
+            None => {}
+        }
+    }
     let screen = !dm && q.screen == "1";
     up.max_message_size(if dm { MAX_IMAGE + (4 << 20) } else { MAX_PLAYER_MSG })
-        .on_upgrade(move |socket| session(s, code, dm, screen, pid, name, socket))
+        .on_upgrade(move |socket| session(s, code, dm, screen, pid, name, account, socket))
 }
 
-async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<String>, name: String, socket: WebSocket) {
+#[allow(clippy::too_many_arguments)]
+async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<String>, name: String, account: bool, socket: WebSocket) {
     let id = s.0.next_conn.fetch_add(1, Ordering::Relaxed);
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
@@ -598,6 +677,17 @@ async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<
         let Some(room) = rooms.get_mut(&code) else { return };
         let color = COLORS[(id as usize) % COLORS.len()].to_string();
         room.conns.insert(id, Conn { dm, screen, pid: if screen { None } else { pid.clone() }, name: name.clone(), claim: None, color: color.clone(), tx: tx.clone(), window: (0, 0) });
+        // Who joined: the DM can give them characters from BrainWaves.
+        if let (false, false, Some(p)) = (dm, screen, pid.as_ref()) {
+            let m = room.saved.members.entry(p.clone()).or_default();
+            if m.id.is_empty() {
+                m.id = rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(12).map(char::from).collect();
+            }
+            m.name = name.clone();
+            m.account = m.account || account;
+            m.seen = now_ms();
+            room.dirty = true;
+        }
         let welcome = json!({
             "t": "welcome",
             "you": { "id": id, "dm": dm, "name": name, "color": color },
@@ -613,6 +703,7 @@ async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<
             "submissions": if dm { open_submissions(room) } else { mine(room, pid.as_deref()) },
             "levelups": if dm { open_levelups(room) } else { my_levelups(room, pid.as_deref()) },
             "screen": room.saved.screen,
+            "planner": planner_for(room, if dm { None } else { pid.as_deref() }),
         });
         let _ = tx.send(welcome.to_string());
         broadcast_players(room);
@@ -682,6 +773,29 @@ fn party_for(room: &Room, dm: bool, pid: Option<&str>) -> Vec<Value> {
             Some(c)
         })
         .collect()
+}
+
+/// The planner as one connection sees it: each date with who answered what (names, never
+/// browser ids), and this player's own answers.
+fn planner_for(room: &Room, pid: Option<&str>) -> Value {
+    let p = &room.saved.planner;
+    let proposals: Vec<Value> = p
+        .proposals
+        .iter()
+        .map(|pr| {
+            let answers: Vec<Value> = p.votes.values().filter_map(|v| v.answers.get(&pr.id).map(|a| json!({ "name": v.name, "answer": a }))).collect();
+            let mine = pid.and_then(|pid| p.votes.get(pid)).and_then(|v| v.answers.get(&pr.id)).cloned().unwrap_or_default();
+            json!({ "id": pr.id, "at": pr.at, "note": pr.note, "answers": answers, "mine": mine })
+        })
+        .collect();
+    json!({ "proposals": proposals, "chosen": p.chosen.as_ref().map(|c| json!({ "at": c.at, "note": c.note })) })
+}
+
+fn send_planner(room: &Room) {
+    for c in room.conns.values().filter(|c| !c.screen) {
+        let msg = json!({ "t": "planner", "planner": planner_for(room, if c.dm { None } else { c.pid.as_deref() }) });
+        let _ = c.tx.send(msg.to_string());
+    }
 }
 
 fn send_party(room: &Room) {
@@ -974,6 +1088,26 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             send_mine(room, &pid);
             send_all(room, &json!({ "t": "submission", "submission": public(&sub) }), |c| c.dm);
         }
+        (false, "vote") => {
+            // A player's answer to a proposed date: yes, maybe, no (or "" to take it back).
+            let Some(pid) = room.conns.get(&id).and_then(|c| c.pid.clone()) else {
+                return reply(room, json!({ "t": "error", "message": "Reload the page to answer." }));
+            };
+            let (Some(pr), Some(answer)) = (v["id"].as_str(), v["answer"].as_str()) else { return };
+            if !room.saved.planner.proposals.iter().any(|p| p.id == pr) || !["yes", "maybe", "no", ""].contains(&answer) {
+                return;
+            }
+            let who = name_of(room, id);
+            let voter = room.saved.planner.votes.entry(pid).or_default();
+            voter.name = who;
+            if answer.is_empty() {
+                voter.answers.remove(pr);
+            } else {
+                voter.answers.insert(pr.to_string(), answer.to_string());
+            }
+            room.dirty = true;
+            send_planner(room);
+        }
         (false, "levelup") => {
             // A player's choices for their character's next level, for the DM to approve. Only
             // their own character, and only when the DM let it level up.
@@ -1059,4 +1193,243 @@ pub fn spawn_saver(s: AppState) {
             let _ = tokio::task::spawn_blocking(move || s2.save()).await;
         }
     });
+}
+
+// ---------------------------------------------------------------- players' accounts
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Credentials {
+    name: String,
+    password: String,
+    /// The browser's id, so the characters it has come along to the new account.
+    pid: String,
+}
+
+fn signed_in(a: &accounts::Account, token: &str) -> Value {
+    json!({ "token": token, "name": a.name, "pid": a.pid })
+}
+
+async fn sign_up(State(s): State<AppState>, Json(c): Json<Credentials>) -> Response {
+    let pid = valid_pid(&c.pid).then_some(c.pid.as_str());
+    let made = s.0.accounts.lock().unwrap().create(&c.name, &c.password, pid, now_ms());
+    match made {
+        Ok((a, token)) => {
+            // The campaigns this browser already played (as a guest) are the account's now.
+            let played: Vec<String> = {
+                let rooms = s.0.rooms.lock().unwrap();
+                rooms
+                    .iter()
+                    .filter(|(_, r)| {
+                        r.saved.owners.values().any(|p| p == &a.pid)
+                            || r.saved.submissions.iter().any(|x| x["pid"] == json!(a.pid))
+                            || r.saved.planner.votes.contains_key(&a.pid)
+                    })
+                    .map(|(code, _)| code.clone())
+                    .collect()
+            };
+            if !played.is_empty() {
+                let mut accounts = s.0.accounts.lock().unwrap();
+                for code in played {
+                    accounts.joined(&a.id, &code);
+                }
+            }
+            Json(signed_in(&a, &token)).into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
+    }
+}
+
+async fn sign_in(State(s): State<AppState>, Json(c): Json<Credentials>) -> Response {
+    let found = s.0.accounts.lock().unwrap().login(&c.name, &c.password, now_ms());
+    match found {
+        Some((a, token)) => Json(signed_in(&a, &token)).into_response(),
+        None => {
+            // Slow down guessing.
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            (StatusCode::UNAUTHORIZED, Json(json!({ "error": "That name and password don't match." }))).into_response()
+        }
+    }
+}
+
+async fn sign_out(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    s.0.accounts.lock().unwrap().logout(&bearer(&headers));
+    StatusCode::NO_CONTENT.into_response()
+}
+
+/// A signed-in player's campaigns: each with their characters, whether the DM is at the table,
+/// the next session and the dates still waiting for their answer.
+async fn me(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(account) = s.0.accounts.lock().unwrap().by_token(&bearer(&headers), now_ms()).cloned() else {
+        return (StatusCode::UNAUTHORIZED, Json(json!({ "error": "Sign in again." }))).into_response();
+    };
+    let mut gone = vec![];
+    let campaigns: Vec<Value> = {
+        let rooms = s.0.rooms.lock().unwrap();
+        account
+            .rooms
+            .iter()
+            .filter_map(|code| {
+                let Some(room) = rooms.get(code) else {
+                    gone.push(code.clone());
+                    return None;
+                };
+                let characters: Vec<Value> = room
+                    .saved
+                    .party
+                    .iter()
+                    .filter(|c| c["id"].as_str().and_then(|id| room.saved.owners.get(id)) == Some(&account.pid))
+                    .map(|c| {
+                        let sh = &c["sheet"];
+                        json!({ "id": c["id"], "name": c["name"], "race": sh["race"], "classLabel": sh["classLabel"], "level": sh["level"], "levelUpReady": sh["levelUpReady"] })
+                    })
+                    .collect();
+                let p = &room.saved.planner;
+                let unanswered = p.proposals.iter().filter(|pr| pr.at > now_ms() && !p.votes.get(&account.pid).is_some_and(|v| v.answers.contains_key(&pr.id))).count();
+                let dm = room.conns.values().any(|c| c.dm);
+                Some(json!({
+                    "code": code,
+                    "name": room.saved.name,
+                    "dmOnline": dm,
+                    "live": dm && room.saved.scene.as_object().is_some_and(|o| !o.is_empty()),
+                    "characters": characters,
+                    "next": p.chosen.as_ref().map(|c| json!({ "at": c.at, "note": c.note })),
+                    "unanswered": unanswered,
+                    "journal": room.saved.journal.len(),
+                }))
+            })
+            .collect()
+    };
+    if !gone.is_empty() {
+        let mut accounts = s.0.accounts.lock().unwrap();
+        for code in gone {
+            accounts.forget(&account.id, &code);
+        }
+    }
+    Json(json!({ "name": account.name, "pid": account.pid, "campaigns": campaigns })).into_response()
+}
+
+// ---------------------------------------------------------------- planning the next session
+
+/// The planner as the DM sees it (BrainWaves): every date with who answered what.
+async fn planner_get(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>) -> Response {
+    if !s.is_dm(&bearer(&headers)) {
+        return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
+    }
+    let rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    Json(planner_for(room, None)).into_response()
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PlannerUpdate {
+    proposals: Vec<Proposal>,
+    chosen: Option<Proposal>,
+}
+
+/// The DM's dates: proposals (answers are kept for the ones still there) and the one chosen.
+async fn planner_put(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>, Json(body): Json<PlannerUpdate>) -> Response {
+    if !s.is_dm(&bearer(&headers)) {
+        return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
+    }
+    if body.proposals.len() > 30 {
+        return (StatusCode::BAD_REQUEST, "at most 30 dates").into_response();
+    }
+    let mut rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get_mut(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    let clean = |p: Proposal| Proposal {
+        id: if p.id.is_empty() || p.id.len() > 32 || !p.id.chars().all(|c| c.is_ascii_alphanumeric()) {
+            rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(10).map(char::from).collect()
+        } else {
+            p.id
+        },
+        at: p.at,
+        note: p.note.chars().take(200).collect(),
+    };
+    let proposals: Vec<Proposal> = body.proposals.into_iter().filter(|p| p.at > 0).map(clean).collect();
+    let planner = &mut room.saved.planner;
+    for v in planner.votes.values_mut() {
+        v.answers.retain(|id, _| proposals.iter().any(|p| &p.id == id));
+    }
+    planner.votes.retain(|_, v| !v.answers.is_empty());
+    planner.proposals = proposals;
+    planner.chosen = body.chosen.filter(|c| c.at > 0).map(clean);
+    room.dirty = true;
+    send_planner(room);
+    Json(planner_for(room, None)).into_response()
+}
+
+// ---------------------------------------------------------------- who plays which character
+
+/// The players of a campaign (as BrainWaves sees them: a member id, never the pid) and which
+/// character belongs to whom. Players who submitted characters or answered dates before the
+/// table kept a list are counted in too.
+fn players_view(room: &mut Room) -> Value {
+    let mut known: Vec<(String, String)> = room.saved.submissions.iter().filter_map(|x| Some((x["pid"].as_str()?.to_string(), x["player"].as_str().unwrap_or("A player").to_string()))).collect();
+    known.extend(room.saved.planner.votes.iter().map(|(pid, v)| (pid.clone(), v.name.clone())));
+    for (pid, name) in known {
+        if !room.saved.members.contains_key(&pid) {
+            let id: String = rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(12).map(char::from).collect();
+            room.saved.members.insert(pid, Member { id, name, account: false, seen: 0 });
+            room.dirty = true;
+        }
+    }
+    let members: Vec<Value> = room.saved.members.values().map(|m| json!({ "id": m.id, "name": m.name, "account": m.account, "seen": m.seen })).collect();
+    let owners: BTreeMap<&String, &String> = room
+        .saved
+        .owners
+        .iter()
+        .filter_map(|(character, pid)| room.saved.members.get(pid).map(|m| (character, &m.id)))
+        .collect();
+    json!({ "members": members, "owners": owners })
+}
+
+async fn players_get(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>) -> Response {
+    if !s.is_dm(&bearer(&headers)) {
+        return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
+    }
+    let mut rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get_mut(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    Json(players_view(room)).into_response()
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Assign {
+    character: String,
+    /// A member's id, or none: the character belongs to nobody.
+    member: Option<String>,
+    /// The campaign's characters as they are now (BrainWaves sends them along, so a character
+    /// made since the last session reaches its player without going live).
+    party: Option<Vec<Value>>,
+}
+
+/// The DM gives a character to a player (or takes it back). Players see it at once.
+async fn players_assign(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>, Json(body): Json<Assign>) -> Response {
+    if !s.is_dm(&bearer(&headers)) {
+        return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
+    }
+    if body.character.is_empty() || body.character.len() > 64 {
+        return (StatusCode::BAD_REQUEST, "which character?").into_response();
+    }
+    let mut rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get_mut(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    match body.member.as_deref().filter(|m| !m.is_empty()) {
+        Some(member) => {
+            let Some(pid) = room.saved.members.iter().find(|(_, m)| m.id == member).map(|(pid, _)| pid.clone()) else {
+                return (StatusCode::BAD_REQUEST, "no such player in this campaign").into_response();
+            };
+            room.saved.owners.insert(body.character.clone(), pid);
+        }
+        None => {
+            room.saved.owners.remove(&body.character);
+        }
+    }
+    if let Some(party) = body.party.filter(|p| serde_json::to_string(p).map_or(0, |s| s.len()) <= MAX_PARTY) {
+        room.saved.party = party.into_iter().filter(|c| c["id"].is_string()).take(100).collect();
+    }
+    room.dirty = true;
+    send_party(room);
+    Json(players_view(room)).into_response()
 }

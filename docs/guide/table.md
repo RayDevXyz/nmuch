@@ -205,9 +205,58 @@ as a new character.
 The players' sheet lists the class's features level by level, the options they picked, their
 feats and expertise, and what each level up brought.
 
-Players are known by their browser: the table site keeps a random id there, so their
-characters are waiting when they come back. A player who switches to another browser or device
-starts afresh there (you can still give them a character from BrainWaves).
+### Players' accounts
+
+The table site is always open, not only while you play. Players sign in at your table's
+address (`https://table.example.com/`) and see **Your campaigns**: every campaign they've
+joined, with their characters, a "level up!" mark when you've opened one, **● Live now** while
+you're playing, the next session, and the dates still waiting for their answer. A campaign
+opens its hub (character, journal, compendium, sessions). The map is live while you play; in
+between it shows the last map.
+
+- **The first time,** a player follows your invite link (`/join/<room>`) and makes an account:
+  a name and a password of at least 8 characters, then **Make my account and sit down**.
+- **On another device,** they sign in with the same name and password and find everything
+  there. **⌂** (top left in a campaign) goes back to their campaigns.
+- **Guests** can still join with just a name. Their browser keeps their characters, and
+  another device won't have them. A guest who makes an account later, in the same browser,
+  keeps their characters and campaigns.
+- **Sign out** is at the bottom of **Your campaigns**.
+
+**Giving characters to players.** A character you approve belongs to the player who built it.
+To give a player any other character (one you built in BrainWaves, one from a guest's old
+browser) or to move one to someone else, use **Players' table → Players & characters** on the
+campaign's page:
+
+- It lists the players who joined the campaign on the table site, marked *account* or *guest*.
+- Each of the campaign's characters has **who plays it**: choose a player, or **Nobody**.
+
+The player sees the sheet at once: on every device they sign in on, or, for a guest, on the
+browser they joined with. The sheet's **Player** field is filled in too. You don't need to be
+live: the campaign's characters go to the table server with the change.
+
+Accounts are kept by the table server, in `accounts.json` in its data folder; passwords are
+stored as argon2 hashes. Accounts belong to the table server, not to BrainWaves: one account
+works for every campaign on that server.
+
+### Planning the next session
+
+On the campaign's page, **Next session → Propose a date**: a date and time, and a note if you
+like (where you play, online…). Propose a few. Players see them under **Sessions** on the
+table site, with a dot on the tab and "✋ 2 dates to answer" on their campaigns, and answer
+each one **Yes**, **Maybe** or **No**. They see who else can come.
+
+Your panel shows, for each date, how many said yes, maybe and no, and who. It refreshes every
+half minute. **Pick** makes it the next session:
+
+- **The prep deadline:** the panel shows the date and a countdown ("in 11 days"). It turns gold
+  in the last week and red in the last two days.
+- **A Session page** with that date in the campaign's Sessions (unless one has that date already).
+- **Players** see it as **The next session**, with a countdown and **Add to my calendar** (a
+  calendar file for Google Calendar, Outlook or Apple Calendar). It's on their campaigns list too.
+
+🗑 removes a date (and its answers); ✕ on the deadline unschedules the session. Planning needs
+the campaign's room on the table server: going live once makes it.
 
 ## The players' hub
 
@@ -342,6 +391,15 @@ campaign page             ── rules, party sheets ─────────
 ### The protocol
 
 JSON messages over the WebSocket `/ws/<code>?key=<DM key or empty>&name=<name>&pid=<browser id>`.
+A signed-in player adds `&token=<session>`: the account's id and name are used instead of the
+page's. Accounts: `POST /api/accounts` `{ name, password, pid? }` and `POST /api/login`
+`{ name, password }` (both answer `{ token, name, pid }`), `POST /api/logout`, `GET /api/me`
+(the player's campaigns), all with `Authorization: Bearer <token>`. Planner (DM key):
+`GET|PUT /api/rooms/<code>/planner` (`{ proposals: [{ id?, at, note }], chosen }`, `at` in ms);
+`GET|PUT /api/rooms/<code>/players` (who joined, as `{ id, name, account }` without browser ids,
+and `owners`; a PUT `{ character, member, party? }` gives a character to a player, or to
+nobody with `member: null`);
+players get `planner` messages (each date with names and answers, and their own as `mine`).
 The TV page (`/screen/<code>`) connects with `?screen=1`: it only listens, gets `welcome` (with the
 stored `screen`) and `screen`, and doesn't count as a player.
 
@@ -353,6 +411,7 @@ stored `screen`) and `screen`, and doesn't count as a player.
 | DM | `{t:"rules", rules}` | The character rules, with the options players choose from. |
 | DM | `{t:"party", party}` | The campaign's characters and their sheets; each player sees which are theirs (`mine`). |
 | DM | `{t:"review", id, approve, note, characterId?}` | Approve a submission (BrainWaves made `characterId`) or send it back. |
+| player | `{t:"vote", id, answer}` | Answer a proposed date: `yes`, `maybe`, `no` (or `""` to take it back). |
 | DM | `{t:"levelupReviewed", id, approve, note}` | Answer a player's level up (approved: BrainWaves applied it and sends the party). |
 | player | `{t:"levelup", id, choice}` | A level up for their own character, when its sheet has `levelUpReady` (the DM let it). |
 | DM | `{t:"screen", screen}` | What the TV page shows: `{mode: "blank"\|"slide"\|"saver", title, slide, saver, effect}`; pictures as `{hash}` (sent as `image` first). Stored, sent to screens only. |

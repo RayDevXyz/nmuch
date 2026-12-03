@@ -28,7 +28,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request
   const url = new URL(req.url)
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return
+  // The API, and /version.json (which version the server has now), always from the server.
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz' || url.pathname === '/version.json') return
 
   // Pages (the app, /share): the network first, so a new version shows up; offline, the cached app.
   if (req.mode === 'navigate') {

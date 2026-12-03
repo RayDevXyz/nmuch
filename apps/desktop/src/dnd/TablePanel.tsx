@@ -1,9 +1,10 @@
-import { AlertTriangle, ArrowUpCircle, Check, Copy, Eye, EyeOff, Radio, ScrollText, Undo2, Unplug, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpCircle, Check, Copy, Users, Eye, EyeOff, Radio, ScrollText, Undo2, Unplug, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast, useApp } from '../state/store'
 import { ABILITIES, ABILITY_NAME, mod, signed } from './fivee'
 import { getSheet, saveSheet } from './api'
+import { assignCharacter, tablePlayers, type TablePlayers } from './hub'
 import { checkChoice, levelOptions, stepFrom, type LevelOptions } from './levelOptions'
 import { getCampaignTable, getTable, setCampaignTable, setTable, useLive, type CharacterRules, type Live, type LevelUpRequest, type Submission } from './live'
 import { applyLevelUp, SKILLS, type Sheet } from './rules'
@@ -259,6 +260,83 @@ function ReviewDialog({ live, campaignId, sub, close }: { live: Live; campaignId
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** Who plays which character: give any of the campaign's characters to a player who joined. */
+export function PlayersSection({ live, campaignId }: { live: Live; campaignId: string }) {
+  const state = useLive(live)
+  const [players, setPlayers] = useState<TablePlayers | null>(null)
+  const [party, setParty] = useState<{ id: string; name: string; sheet: Sheet | null }[]>([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+  const refresh = () => {
+    void tablePlayers(campaignId).then((p) => (setPlayers(p), setError('')), (e) => setError(clean(e)))
+    void loadParty(campaignId).then((p) => setParty(p.map((c) => ({ id: c.id, name: c.name, sheet: c.sheet }))), () => setParty([]))
+  }
+  useEffect(refresh, [campaignId, state.status, state.players.length, state.submissions.length])
+  if (error && !players) return null
+  if (!players) return null
+  const members = [...players.members].sort((a, b) => Number(b.account) - Number(a.account) || b.seen - a.seen)
+  const assign = async (character: string, member: string) => {
+    setBusy(character)
+    try {
+      setPlayers(await assignCharacter(campaignId, character, member || null))
+      // The sheet says who plays it, too.
+      const who = members.find((m) => m.id === member)?.name
+      const sheet = await getSheet(character).catch(() => null)
+      if (sheet && who && sheet.player !== who) await saveSheet(character, { ...sheet, player: who })
+      void live.pushParty()
+      toast(who ? `${party.find((c) => c.id === character)?.name ?? 'The character'} is ${who}'s now` : 'Nobody plays it now')
+      refresh()
+    } catch (e) {
+      toast(clean(e))
+    } finally {
+      setBusy('')
+    }
+  }
+  return (
+    <section className="sc-sec">
+      <h3>
+        <Users size={13} /> Players &amp; characters
+      </h3>
+      {members.length === 0 ? (
+        <p className="sc-hint">Players who join the campaign on the table site show here; then you can give them characters.</p>
+      ) : (
+        <p className="sc-hint">
+          {members.map((m, i) => (
+            <span key={m.id}>
+              {i > 0 && ', '}
+              <b>{m.name}</b> <small className="sc-acct">{m.account ? 'account' : 'guest'}</small>
+            </span>
+          ))}
+        </p>
+      )}
+      {party.length === 0 ? (
+        <p className="sc-hint">No characters in this campaign yet.</p>
+      ) : (
+        <div className="sc-assign">
+          {party.map((c) => (
+            <label key={c.id} className="sc-assign-row">
+              <span>
+                <b>{c.name}</b>
+                <small>{[c.sheet?.race, c.sheet?.classLabel].filter(Boolean).join(' · ')}</small>
+              </span>
+              <select value={players.owners[c.id] ?? ''} disabled={busy === c.id || members.length === 0} onChange={(e) => void assign(c.id, e.target.value)} aria-label={`Who plays ${c.name}`}>
+                <option value="">Nobody</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                    {m.account ? '' : ' (guest)'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="sc-hint small">A player sees the sheets of the characters they play, on every device they sign in on (a guest: on the browser they joined with).</p>
+    </section>
   )
 }
 

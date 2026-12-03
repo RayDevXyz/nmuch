@@ -12,6 +12,7 @@ import { AccountDialog } from '../auth/Account'
 import { openTemplateDialog } from '../templates/TemplateDialog'
 import { hostedUser } from '../state/hosted'
 import { useInstall } from '../mobile/pwa'
+import { BUILD, checkNow, shortSha, updatesAvailable } from '../lib/updates'
 import { learnBrainWaves } from '../course/learn'
 
 export function IconButton({ children, label, active, onClick }: { children: React.ReactNode; label: string; active?: boolean; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
@@ -186,6 +187,7 @@ export function AppMenu({ x, y, onClose }: { x: number; y: number; onClose: () =
           { label: 'Theme editor', icon: <Palette size={14} />, onSelect: () => setState({ themeEditor: true }) },
           ...(canInstall ? [{ label: 'Install app', icon: <Smartphone size={14} />, onSelect: () => void install() }] : []),
           { label: 'Keyboard shortcuts', icon: <CircleHelp size={14} />, hint: 'Ctrl /', onSelect: () => setState({ help: true }) },
+          ...(updatesAvailable() ? [{ label: 'Check for updates', icon: <RefreshCw size={14} />, hint: shortSha(BUILD.sha), onSelect: () => void checkNow() }] : []),
         ]}
       />
     </Popover>

@@ -216,7 +216,7 @@ async fn pictures_are_stored_and_rooms_survive_a_restart() {
     // The player page is served.
     let (status, body) = http(&addr2, "GET", &format!("/join/{code}"), None, "").await;
     assert_eq!(status, 200);
-    assert!(body.contains("Join the table"));
+    assert!(body.contains("BrainWaves · Table") && body.contains("/assets/account.js"), "the player page");
     assert_eq!(http(&addr2, "GET", "/assets/table.js", None, "").await.0, 200);
 }
 
@@ -347,4 +347,147 @@ async fn the_hub_publishes_a_compendium_and_journal_pages() {
     assert_eq!(http(&addr2, "DELETE", &format!("/api/rooms/{code}/compendium"), Some(KEY), "").await.0, 204);
     assert_eq!(serde_json::from_str::<Value>(&http(&addr2, "GET", &format!("/api/rooms/{code}/compendium/spell"), None, "").await.1).unwrap(), json!([]));
     std::fs::remove_dir_all(&data).ok();
+}
+
+#[tokio::test]
+async fn players_sign_in_on_any_device_and_answer_the_planner() {
+    let data = temp();
+    let (addr, _state) = start(&data).await;
+    let code = room(&addr).await;
+    let mut dm = join(&addr, &code, &format!("key={KEY}")).await;
+    assert!(next(&mut dm, "welcome").await.is_some());
+
+    // A character made from this browser, before there were accounts.
+    let pid = "BrowserOneBrowserOne1234";
+    let mut p = join(&addr, &code, &format!("name=Mira&pid={pid}")).await;
+    assert!(next(&mut p, "welcome").await.is_some());
+    send(&mut p, json!({ "t": "submit", "character": { "name": "Thorin" } })).await;
+    let sid = next(&mut dm, "submission").await.unwrap()["submission"]["id"].as_str().unwrap().to_string();
+    send(&mut dm, json!({ "t": "review", "id": sid, "approve": true, "characterId": "char-1" })).await;
+    send(&mut dm, json!({ "t": "party", "party": [{ "id": "char-1", "name": "Thorin", "sheet": { "level": 3, "classLabel": "Fighter 3" } }] })).await;
+
+    // Sign up from that browser: the account keeps its id, so Thorin comes along.
+    let (st, body) = http(&addr, "POST", "/api/accounts", None, &json!({ "name": "Mira", "password": "short" }).to_string()).await;
+    assert_eq!(st, 400, "short passwords are refused: {body}");
+    let (st, body) = http(&addr, "POST", "/api/accounts", None, &json!({ "name": "Mira", "password": "correct horse", "pid": pid }).to_string()).await;
+    assert_eq!(st, 200, "{body}");
+    let acc: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(acc["pid"], pid);
+    let token = acc["token"].as_str().unwrap().to_string();
+
+    // Another device signs in, connects with the token only, and has Thorin.
+    let (st, body) = http(&addr, "POST", "/api/login", None, &json!({ "name": "mira", "password": "correct horse" }).to_string()).await;
+    assert_eq!(st, 200, "{body}");
+    let token2 = serde_json::from_str::<Value>(&body).unwrap()["token"].as_str().unwrap().to_string();
+    let mut phone = join(&addr, &code, &format!("token={token2}")).await;
+    let w = next(&mut phone, "welcome").await.unwrap();
+    assert_eq!(w["you"]["name"], "Mira", "the account's name");
+    assert_eq!(w["party"][0]["name"], "Thorin", "their character, on the new device");
+    // Knowing the browser id without the session isn't enough.
+    let mut thief = join(&addr, &code, &format!("name=Eve&pid={pid}")).await;
+    let w = next(&mut thief, "welcome").await.unwrap();
+    assert_eq!(w["party"], json!([]), "an account's id needs its session");
+    let (st, _) = http(&addr, "POST", "/api/login", None, &json!({ "name": "Mira", "password": "wrong guess" }).to_string()).await;
+    assert_eq!(st, 401);
+
+    // Their campaigns.
+    let (st, body) = http(&addr, "GET", "/api/me", Some(&token), "").await;
+    assert_eq!(st, 200, "{body}");
+    let me: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(me["campaigns"][0]["code"], json!(code));
+    assert_eq!(me["campaigns"][0]["name"], "Goblin ambush");
+    assert_eq!(me["campaigns"][0]["dmOnline"], true);
+    assert_eq!(me["campaigns"][0]["characters"][0]["classLabel"], "Fighter 3");
+    assert_eq!(http(&addr, "GET", "/api/me", Some("nonsense"), "").await.0, 401);
+
+    // The DM proposes two dates; players answer; the DM sees who can come.
+    let soon = 4_000_000_000_000u64; // year 2096: always in the future
+    let plan = json!({ "proposals": [{ "at": soon, "note": "Saturday evening" }, { "at": soon + 86_400_000 }] });
+    assert_eq!(http(&addr, "PUT", &format!("/api/rooms/{code}/planner"), None, &plan.to_string()).await.0, 401, "only the DM");
+    let (st, body) = http(&addr, "PUT", &format!("/api/rooms/{code}/planner"), Some(KEY), &plan.to_string()).await;
+    assert_eq!(st, 200, "{body}");
+    let p1 = next_where(&mut phone, "planner", |v| v["planner"]["proposals"].as_array().is_some_and(|a| a.len() == 2)).await.unwrap();
+    let first = p1["planner"]["proposals"][0]["id"].as_str().unwrap().to_string();
+    let second = p1["planner"]["proposals"][1]["id"].as_str().unwrap().to_string();
+    let (_, body) = http(&addr, "GET", "/api/me", Some(&token), "").await;
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["campaigns"][0]["unanswered"], 2);
+    send(&mut phone, json!({ "t": "vote", "id": first, "answer": "yes" })).await;
+    send(&mut thief, json!({ "t": "vote", "id": first, "answer": "maybe" })).await;
+    assert!(next(&mut thief, "error").await.is_some(), "without an id of their own they can't answer");
+    // A guest (no account) can, with their own browser id.
+    let mut eve = join(&addr, &code, "name=Eve&pid=GuestGuestGuestGuest12").await;
+    assert!(next(&mut eve, "welcome").await.is_some());
+    send(&mut eve, json!({ "t": "vote", "id": first, "answer": "maybe" })).await;
+    send(&mut phone, json!({ "t": "vote", "id": second, "answer": "no" })).await;
+    let mine = next_where(&mut phone, "planner", |v| v["planner"]["proposals"][1]["mine"] == "no").await.unwrap();
+    assert_eq!(mine["planner"]["proposals"][0]["mine"], "yes");
+    assert!(mine.to_string().find(pid).is_none(), "browser ids never leave the server");
+    let (_, body) = http(&addr, "GET", &format!("/api/rooms/{code}/planner"), Some(KEY), "").await;
+    let seen: Value = serde_json::from_str(&body).unwrap();
+    let answers = seen["proposals"][0]["answers"].as_array().unwrap();
+    assert!(answers.contains(&json!({ "name": "Mira", "answer": "yes" })));
+    assert!(answers.contains(&json!({ "name": "Eve", "answer": "maybe" })));
+
+    // The DM picks the first: it's the next session; the other date goes, with its answers.
+    let pick = json!({ "proposals": [{ "id": first, "at": soon, "note": "Saturday evening" }], "chosen": { "at": soon, "note": "Saturday evening" } });
+    assert_eq!(http(&addr, "PUT", &format!("/api/rooms/{code}/planner"), Some(KEY), &pick.to_string()).await.0, 200);
+    let (_, body) = http(&addr, "GET", "/api/me", Some(&token), "").await;
+    let me: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(me["campaigns"][0]["next"]["at"], json!(soon));
+    assert_eq!(me["campaigns"][0]["unanswered"], 0);
+    let (_, body) = http(&addr, "GET", &format!("/api/rooms/{code}/planner"), Some(KEY), "").await;
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["proposals"][0]["answers"].as_array().unwrap().len(), 2, "answers to kept dates stay");
+
+    // Signing out ends that session only.
+    assert_eq!(http(&addr, "POST", "/api/logout", Some(&token2), "").await.0, 204);
+    assert_eq!(http(&addr, "GET", "/api/me", Some(&token2), "").await.0, 401);
+    assert_eq!(http(&addr, "GET", "/api/me", Some(&token), "").await.0, 200);
+}
+
+#[tokio::test]
+async fn the_dm_gives_a_character_to_a_player() {
+    let data = temp();
+    let (addr, _state) = start(&data).await;
+    let code = room(&addr).await;
+    let mut dm = join(&addr, &code, &format!("key={KEY}")).await;
+    assert!(next(&mut dm, "welcome").await.is_some());
+    // A character the DM made in BrainWaves: nobody's yet.
+    send(&mut dm, json!({ "t": "party", "party": [{ "id": "npc-hero", "name": "Sildar", "sheet": { "level": 2 } }] })).await;
+
+    // Mira (an account) and a guest join.
+    let (_, body) = http(&addr, "POST", "/api/accounts", None, &json!({ "name": "Mira", "password": "correct horse" }).to_string()).await;
+    let token = serde_json::from_str::<Value>(&body).unwrap()["token"].as_str().unwrap().to_string();
+    let mut mira = join(&addr, &code, &format!("token={token}")).await;
+    assert_eq!(next(&mut mira, "welcome").await.unwrap()["party"], json!([]), "not hers yet");
+    let mut guest = join(&addr, &code, "name=Bram&pid=GuestBramGuestBram1234").await;
+    assert!(next(&mut guest, "welcome").await.is_some());
+
+    // BrainWaves sees who joined (no browser ids), and gives Sildar to Mira.
+    assert_eq!(http(&addr, "GET", &format!("/api/rooms/{code}/players"), None, "").await.0, 401, "only the DM");
+    let (st, body) = http(&addr, "GET", &format!("/api/rooms/{code}/players"), Some(KEY), "").await;
+    assert_eq!(st, 200, "{body}");
+    assert!(!body.contains("GuestBram"), "browser ids stay on the server");
+    let view: Value = serde_json::from_str(&body).unwrap();
+    let members = view["members"].as_array().unwrap();
+    let mira_id = members.iter().find(|m| m["name"] == "Mira").unwrap()["id"].as_str().unwrap().to_string();
+    let bram = members.iter().find(|m| m["name"] == "Bram").unwrap();
+    assert_eq!(bram["account"], false);
+    assert_eq!(members.iter().find(|m| m["name"] == "Mira").unwrap()["account"], true);
+    let (st, body) = http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": mira_id }).to_string()).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["owners"]["npc-hero"], json!(mira_id));
+    let got = next_where(&mut mira, "party", |v| v["party"].as_array().is_some_and(|a| !a.is_empty())).await.unwrap();
+    assert_eq!(got["party"][0]["name"], "Sildar", "hers now, on her page at once");
+    let (_, body) = http(&addr, "GET", "/api/me", Some(&token), "").await;
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["campaigns"][0]["characters"][0]["name"], "Sildar");
+
+    // Moved to the guest, then to nobody.
+    let bram_id = bram["id"].as_str().unwrap();
+    http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": bram_id }).to_string()).await;
+    assert!(next_where(&mut guest, "party", |v| v["party"][0]["name"] == "Sildar").await.is_some());
+    assert!(next_where(&mut mira, "party", |v| v["party"] == json!([])).await.is_some(), "no longer hers");
+    let (st, _) = http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": "nobody-like-this" }).to_string()).await;
+    assert_eq!(st, 400);
+    let (_, body) = http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": null }).to_string()).await;
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["owners"], json!({}));
 }

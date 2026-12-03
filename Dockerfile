@@ -15,6 +15,9 @@ COPY packages packages
 COPY apps/desktop apps/desktop
 # The in-app course (Learn BrainWaves) is built from these lessons.
 COPY docs/course docs/course
+# The commit this is built from (the app's version; it checks GitHub for newer ones).
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
 # The table's screen (its popup window) draws with the table site's own code.
 COPY apps/table/effects.js apps/table/screen-view.js apps/table/screen.css apps/table/
 RUN pnpm --filter @brainwaves/desktop build

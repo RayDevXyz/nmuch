@@ -1,11 +1,33 @@
-import { defineConfig } from 'vite'
+import { execSync } from 'node:child_process'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+
+// Which BrainWaves this is: the commit it was built from (GIT_SHA from the Docker build, else
+// git), and when. The app compares it with the server's /version.json and with GitHub.
+const sha =
+  process.env.GIT_SHA?.trim() ||
+  (() => {
+    try {
+      return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    } catch {
+      return 'dev'
+    }
+  })()
+const builtAt = new Date().toISOString()
+/** /version.json: what the server serves now (an open app may be older). */
+const versionFile = (): Plugin => ({
+  name: 'bw-version',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ sha, builtAt }) })
+  },
+})
 
 const host = process.env.TAURI_DEV_HOST
 
 // https://v2.tauri.app/start/frontend/vite/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), versionFile()],
+  define: { __BUILD_SHA__: JSON.stringify(sha), __BUILD_TIME__: JSON.stringify(builtAt) },
   clearScreen: false,
   server: {
     port: 1420,

@@ -302,6 +302,24 @@ function toBase64(src: string): string {
   return m ? `data:${m[1]};base64,${utf8Base64(decodeURIComponent(m[2]))}` : src
 }
 
+/**
+ * The campaign's characters as the table gets them: each sheet with its class features (for
+ * players to read) and, when the DM lets a character level up, what its next level asks.
+ */
+export async function partyForTable(campaignId: string) {
+  const { loadParty } = await import('./tableCharacters')
+  const { allFeatures, levelOptions } = await import('./levelOptions')
+  const loaded = await loadParty(campaignId).catch(() => null)
+  if (!loaded) return null
+  return Promise.all(
+    loaded.map(async (c) => ({
+      ...c,
+      features: c.sheet ? await allFeatures(c.sheet).catch(() => []) : [],
+      next: c.sheet?.levelUpReady && c.sheet.level < 20 ? await levelOptions(c.sheet).catch(() => null) : null,
+    })),
+  )
+}
+
 /** The player-safe view of a scene. Exported for tests: what must never leave is decided here. */
 export function project(elements: Element[], settings: SceneSettings, title: string, imageHash: string | null, state?: MapState | null, explored?: import('../battlemap/geom').Multi) {
   const reveals = elements.filter((e): e is Element & { type: 'reveal' } => e.type === 'reveal')
@@ -611,19 +629,8 @@ export class Live {
   /** Send the party's sheets (only when they changed). */
   async pushParty() {
     if (this.state.status !== 'live') return
-    const { loadParty } = await import('./tableCharacters')
-    const { allFeatures, levelOptions } = await import('./levelOptions')
-    const loaded = await loadParty(this.campaignId).catch(() => null)
-    if (!loaded) return
-    // Each sheet with its class features (for players to read), and, when the DM lets a character
-    // level up, what its next level asks of the player.
-    const party = await Promise.all(
-      loaded.map(async (c) => ({
-        ...c,
-        features: c.sheet ? await allFeatures(c.sheet).catch(() => []) : [],
-        next: c.sheet?.levelUpReady && c.sheet.level < 20 ? await levelOptions(c.sheet).catch(() => null) : null,
-      })),
-    )
+    const party = await partyForTable(this.campaignId)
+    if (!party) return
     const json = JSON.stringify(party)
     if (json === this.lastParty) return
     this.lastParty = json

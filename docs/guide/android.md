@@ -15,7 +15,12 @@ the browser and the desktop see the same pages.
    own menu (tap the logo) also shows **Install app** when Chrome offers it.
 3. Long-press the icon for two shortcuts: **New page** and **Inbox**.
 
-Updates come by themselves: the app loads the newest version from your server.
+Updates: the app loads the newest version from your server. See [updates](hosting.md#updates)
+for how it tells you there's a new one.
+
+**The back button** goes back through the pages you opened, like in a browser. If the menu or
+quick find is open, back closes it first. On the first page, back asks "Press back again to
+close BrainWaves"; press it again to leave.
 
 ## Share into BrainWaves
 

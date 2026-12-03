@@ -14,7 +14,7 @@
 
   // ---------------------------------------------------------------- tabs
 
-  const TABS = ['table', 'journal', 'compendium', 'characters', 'party']
+  const TABS = ['table', 'journal', 'compendium', 'characters', 'party', 'sessions']
   const narrow = () => window.matchMedia('(max-width: 760px)').matches
   let tab = 'table'
   function show(t, push = true) {

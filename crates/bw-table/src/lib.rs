@@ -115,8 +115,11 @@ struct Saved {
     party: Vec<Value>,
     /// Characters players submitted: `{ id, pid, player, character, status, note, at, characterId }`.
     submissions: Vec<Value>,
-    /// Character id → the player (pid) it belongs to (set when the DM approves a submission).
+    /// Character id → the player (pid) it belongs to (set when the DM approves a submission,
+    /// or assigns it in BrainWaves).
     owners: BTreeMap<String, String>,
+    /// Players who joined this campaign (pid → who they are), so the DM can give them characters.
+    members: BTreeMap<String, Member>,
     /// The published compendium: `{ publishedAt, sources, counts: { category: n } }` (the
     /// entries themselves are files next to the room's).
     compendium: Value,
@@ -129,6 +132,18 @@ struct Saved {
     /// Level ups players chose for their characters, one per character:
     /// `{ id (the character), pid, player, name, level, choice, status, note, at }`.
     levelups: Vec<Value>,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+struct Member {
+    /// What BrainWaves sees instead of the pid (a pid is a guest's only key).
+    id: String,
+    name: String,
+    /// Signed in with an account (else a guest, known by one browser).
+    account: bool,
+    /// Last joined, in ms.
+    seen: u64,
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -271,6 +286,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/rooms/{code}/journal", get(journal_list))
         .route("/api/rooms/{code}/planner", get(planner_get).put(planner_put))
+        .route("/api/rooms/{code}/players", get(players_get).put(players_assign))
         .route("/api/accounts", post(sign_up))
         .route("/api/login", post(sign_in))
         .route("/api/logout", post(sign_out))
@@ -622,6 +638,7 @@ async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query
     let name: String = if dm { "Dungeon Master".into() } else { q.name.trim().chars().take(40).collect() };
     let mut name = if name.is_empty() { "Adventurer".to_string() } else { name };
     let mut pid = (!dm && valid_pid(&q.pid)).then(|| q.pid.clone());
+    let mut account = false;
     if !dm {
         let mut accounts = s.0.accounts.lock().unwrap();
         match accounts.by_token(&q.token, now_ms()).cloned() {
@@ -629,6 +646,7 @@ async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query
             Some(a) => {
                 pid = Some(a.pid.clone());
                 name = a.name.clone();
+                account = true;
                 accounts.joined(&a.id, &code);
             }
             // An account's id without its session: not that player.
@@ -638,10 +656,11 @@ async fn ws(State(s): State<AppState>, Path(code): Path<String>, Query(q): Query
     }
     let screen = !dm && q.screen == "1";
     up.max_message_size(if dm { MAX_IMAGE + (4 << 20) } else { MAX_PLAYER_MSG })
-        .on_upgrade(move |socket| session(s, code, dm, screen, pid, name, socket))
+        .on_upgrade(move |socket| session(s, code, dm, screen, pid, name, account, socket))
 }
 
-async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<String>, name: String, socket: WebSocket) {
+#[allow(clippy::too_many_arguments)]
+async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<String>, name: String, account: bool, socket: WebSocket) {
     let id = s.0.next_conn.fetch_add(1, Ordering::Relaxed);
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
@@ -658,6 +677,17 @@ async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<
         let Some(room) = rooms.get_mut(&code) else { return };
         let color = COLORS[(id as usize) % COLORS.len()].to_string();
         room.conns.insert(id, Conn { dm, screen, pid: if screen { None } else { pid.clone() }, name: name.clone(), claim: None, color: color.clone(), tx: tx.clone(), window: (0, 0) });
+        // Who joined: the DM can give them characters from BrainWaves.
+        if let (false, false, Some(p)) = (dm, screen, pid.as_ref()) {
+            let m = room.saved.members.entry(p.clone()).or_default();
+            if m.id.is_empty() {
+                m.id = rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(12).map(char::from).collect();
+            }
+            m.name = name.clone();
+            m.account = m.account || account;
+            m.seen = now_ms();
+            room.dirty = true;
+        }
         let welcome = json!({
             "t": "welcome",
             "you": { "id": id, "dm": dm, "name": name, "color": color },
@@ -1328,4 +1358,78 @@ async fn planner_put(State(s): State<AppState>, headers: HeaderMap, Path(code): 
     room.dirty = true;
     send_planner(room);
     Json(planner_for(room, None)).into_response()
+}
+
+// ---------------------------------------------------------------- who plays which character
+
+/// The players of a campaign (as BrainWaves sees them: a member id, never the pid) and which
+/// character belongs to whom. Players who submitted characters or answered dates before the
+/// table kept a list are counted in too.
+fn players_view(room: &mut Room) -> Value {
+    let mut known: Vec<(String, String)> = room.saved.submissions.iter().filter_map(|x| Some((x["pid"].as_str()?.to_string(), x["player"].as_str().unwrap_or("A player").to_string()))).collect();
+    known.extend(room.saved.planner.votes.iter().map(|(pid, v)| (pid.clone(), v.name.clone())));
+    for (pid, name) in known {
+        if !room.saved.members.contains_key(&pid) {
+            let id: String = rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(12).map(char::from).collect();
+            room.saved.members.insert(pid, Member { id, name, account: false, seen: 0 });
+            room.dirty = true;
+        }
+    }
+    let members: Vec<Value> = room.saved.members.values().map(|m| json!({ "id": m.id, "name": m.name, "account": m.account, "seen": m.seen })).collect();
+    let owners: BTreeMap<&String, &String> = room
+        .saved
+        .owners
+        .iter()
+        .filter_map(|(character, pid)| room.saved.members.get(pid).map(|m| (character, &m.id)))
+        .collect();
+    json!({ "members": members, "owners": owners })
+}
+
+async fn players_get(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>) -> Response {
+    if !s.is_dm(&bearer(&headers)) {
+        return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
+    }
+    let mut rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get_mut(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    Json(players_view(room)).into_response()
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Assign {
+    character: String,
+    /// A member's id, or none: the character belongs to nobody.
+    member: Option<String>,
+    /// The campaign's characters as they are now (BrainWaves sends them along, so a character
+    /// made since the last session reaches its player without going live).
+    party: Option<Vec<Value>>,
+}
+
+/// The DM gives a character to a player (or takes it back). Players see it at once.
+async fn players_assign(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>, Json(body): Json<Assign>) -> Response {
+    if !s.is_dm(&bearer(&headers)) {
+        return (StatusCode::UNAUTHORIZED, "wrong DM key").into_response();
+    }
+    if body.character.is_empty() || body.character.len() > 64 {
+        return (StatusCode::BAD_REQUEST, "which character?").into_response();
+    }
+    let mut rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get_mut(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    match body.member.as_deref().filter(|m| !m.is_empty()) {
+        Some(member) => {
+            let Some(pid) = room.saved.members.iter().find(|(_, m)| m.id == member).map(|(pid, _)| pid.clone()) else {
+                return (StatusCode::BAD_REQUEST, "no such player in this campaign").into_response();
+            };
+            room.saved.owners.insert(body.character.clone(), pid);
+        }
+        None => {
+            room.saved.owners.remove(&body.character);
+        }
+    }
+    if let Some(party) = body.party.filter(|p| serde_json::to_string(p).map_or(0, |s| s.len()) <= MAX_PARTY) {
+        room.saved.party = party.into_iter().filter(|c| c["id"].is_string()).take(100).collect();
+    }
+    room.dirty = true;
+    send_party(room);
+    Json(players_view(room)).into_response()
 }

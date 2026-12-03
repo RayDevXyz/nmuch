@@ -245,3 +245,34 @@ export async function setPlanner(campaignId: string, proposals: { id?: string; a
   const room = await ensureRoom(campaignId)
   return send<Planner>('PUT', `/api/rooms/${room}/planner`, JSON.stringify({ proposals, chosen }))
 }
+
+// ---------------------------------------------------------------- who plays which character
+
+export interface TableMember {
+  /** The table server's id for this player (not their browser's). */
+  id: string
+  name: string
+  /** Signed in with an account (else a guest, on one browser). */
+  account: boolean
+  /** Last joined (ms), 0 when unknown. */
+  seen: number
+}
+export interface TablePlayers {
+  members: TableMember[]
+  /** Character (page) id → member id. */
+  owners: Record<string, string>
+}
+
+/** The players who joined the campaign on the table site, and who plays which character. */
+export async function tablePlayers(campaignId: string): Promise<TablePlayers> {
+  const room = await ensureRoom(campaignId)
+  return send<TablePlayers>('GET', `/api/rooms/${room}/players`)
+}
+
+/** Give a character to a player (or to nobody). The party goes along, so they see it at once. */
+export async function assignCharacter(campaignId: string, character: string, member: string | null): Promise<TablePlayers> {
+  const room = await ensureRoom(campaignId)
+  const { partyForTable } = await import('./live')
+  const party = await partyForTable(campaignId)
+  return send<TablePlayers>('PUT', `/api/rooms/${room}/players`, JSON.stringify({ character, member, ...(party ? { party } : {}) }))
+}

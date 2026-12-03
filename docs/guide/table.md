@@ -223,6 +223,18 @@ between it shows the last map.
   keeps their characters and campaigns.
 - **Sign out** is at the bottom of **Your campaigns**.
 
+**Giving characters to players.** A character you approve belongs to the player who built it.
+To give a player any other character (one you built in BrainWaves, one from a guest's old
+browser) or to move one to someone else, use **Players' table → Players & characters** on the
+campaign's page:
+
+- It lists the players who joined the campaign on the table site, marked *account* or *guest*.
+- Each of the campaign's characters has **who plays it**: choose a player, or **Nobody**.
+
+The player sees the sheet at once: on every device they sign in on, or, for a guest, on the
+browser they joined with. The sheet's **Player** field is filled in too. You don't need to be
+live: the campaign's characters go to the table server with the change.
+
 Accounts are kept by the table server, in `accounts.json` in its data folder; passwords are
 stored as argon2 hashes. Accounts belong to the table server, not to BrainWaves: one account
 works for every campaign on that server.
@@ -384,6 +396,9 @@ page's. Accounts: `POST /api/accounts` `{ name, password, pid? }` and `POST /api
 `{ name, password }` (both answer `{ token, name, pid }`), `POST /api/logout`, `GET /api/me`
 (the player's campaigns), all with `Authorization: Bearer <token>`. Planner (DM key):
 `GET|PUT /api/rooms/<code>/planner` (`{ proposals: [{ id?, at, note }], chosen }`, `at` in ms);
+`GET|PUT /api/rooms/<code>/players` (who joined, as `{ id, name, account }` without browser ids,
+and `owners`; a PUT `{ character, member, party? }` gives a character to a player, or to
+nobody with `member: null`);
 players get `planner` messages (each date with names and answers, and their own as `mine`).
 The TV page (`/screen/<code>`) connects with `?screen=1`: it only listens, gets `welcome` (with the
 stored `screen`) and `screen`, and doesn't count as a player.

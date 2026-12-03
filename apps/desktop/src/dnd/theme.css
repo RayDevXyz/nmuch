@@ -664,3 +664,10 @@ input.cs-stat-value:focus { outline: 1px solid var(--dnd-gold); }
 .sp-tally .maybe, .sp-who.maybe { color: #d9b45c; }
 .sp-tally .no, .sp-who.no { color: #c0735c; text-decoration: line-through; }
 .sp-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 2px; }
+.sc-acct { font-size: 11px; color: #8a7a5c; letter-spacing: 0.04em; }
+.sc-assign { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.sc-assign-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid #4a3e2d; background: rgba(201, 164, 92, 0.05); }
+.sc-assign-row span { display: flex; flex-direction: column; min-width: 0; }
+.sc-assign-row b { font-family: var(--dnd-title, serif); font-weight: 500; color: #e3c27a; }
+.sc-assign-row small { color: #b3a385; font-size: 12.5px; }
+.sc-assign-row select { max-width: 180px; }

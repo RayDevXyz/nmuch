@@ -130,17 +130,28 @@ async function load(cat: Category): Promise<Raw[]> {
     }
     case 'race': {
       const r = await optional('data/races.json')
-      const races: Raw[] = r.race ?? []
+      const original: Raw[] = r.race ?? []
+      const races: Raw[] = original.map((x: Raw) => ({ ...x }))
+      // A subrace without a name is part of its race (the standard Human's +1 to every score):
+      // merged into it, and the race can be taken without choosing a named subrace.
+      for (const s of (r.subrace ?? []) as Raw[]) {
+        if (s.name) continue
+        const parent = races.find((x) => x.name === s.raceName && x.source === s.raceSource)
+        if (!parent) continue
+        const { name: _n, source: _s, raceName: _rn, raceSource: _rs, page: _p, ...rest } = s
+        Object.assign(parent, rest, { ability: [...(parent.ability ?? []), ...(s.ability ?? [])], entries: [...(parent.entries ?? []), ...(s.entries ?? [])], baseSubrace: true })
+      }
       // Subraces become their own entries, "High Elf", with the race's fields underneath.
       const subs: Raw[] = (r.subrace ?? [])
         .filter((s: Raw) => s.name)
         .map((s: Raw) => {
-          const parent = races.find((x) => x.name === s.raceName && x.source === s.raceSource) ?? {}
+          const parent = original.find((x) => x.name === s.raceName && x.source === s.raceSource) ?? {}
           return {
             ...parent,
             ...s,
             name: `${s.name} ${s.raceName}`,
             parentRace: s.raceName,
+            parentSource: s.raceSource,
             ability: [...(parent.ability ?? []), ...(s.ability ?? [])],
             entries: [...(parent.entries ?? []), ...(s.entries ?? [])],
           }

@@ -71,7 +71,7 @@ function loadOptionalFeatures(): Promise<Raw[]> {
 
 /** Which classes have each spell, from 5etools' spells/sources.json (newer versions keep it there). */
 let spellSources: Promise<Raw> | null = null
-function loadSpellSources(): Promise<Raw> {
+export function loadSpellSources(): Promise<Raw> {
   if (!spellSources) spellSources = (fetchData('data/spells/sources.json') as Promise<Raw>).catch(() => ({}) as Raw)
   return spellSources
 }
@@ -132,7 +132,7 @@ export function subclassLevel(cls: Raw): number | null {
 }
 
 /** Is a spell on the class's list? (Older 5etools keep the list in the spell, newer in sources.json.) */
-function onList(spell: Entry, className: string, sources: Raw): boolean {
+export function onList(spell: Entry, className: string, sources: Raw): boolean {
   const from = (spell.raw.classes?.fromClassList ?? []) as Raw[]
   if (from.some((c) => c.name === className)) return true
   const s = sources?.[spell.source]?.[spell.name]
@@ -187,9 +187,11 @@ export async function levelOptions(s: Sheet, subclass?: string | null): Promise<
   // Spells: new cantrips, and spells learned (known casters) or written in the spellbook.
   let spells: LevelOptions['spells'] = null
   const cantrips = Math.max(0, countAt(cls.cantripProgression, level) - countAt(cls.cantripProgression, level - 1))
+  // Spells learned: a spellbook's fixed number, spells known (2014), or spells prepared (2024 classes).
+  const progression = cls.spellsKnownProgression ?? cls.preparedSpellsProgression
   const known = cls.spellsKnownProgressionFixed
     ? countAt(cls.spellsKnownProgressionFixed, level)
-    : Math.max(0, countAt(cls.spellsKnownProgression, level) - countAt(cls.spellsKnownProgression, level - 1))
+    : Math.max(0, countAt(progression, level) - countAt(progression, level - 1))
   if (cantrips + known > 0) {
     const sl = slots(s.casting?.progression, level)
     const maxLevel = sl.pactLevel ?? sl.counts.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0)

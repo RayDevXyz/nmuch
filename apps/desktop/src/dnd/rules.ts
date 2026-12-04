@@ -10,6 +10,9 @@ export interface Sheet {
   player?: string
   race?: string
   raceSource?: string
+  /** The species' lineage, legacy or ancestry chosen ("Blue Ancestry", "Drow Lineage"). */
+  lineage?: string
+  size?: string
   class?: string
   classSource?: string
   subclass?: string

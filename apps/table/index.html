@@ -15,20 +15,21 @@
 </section>
 
 <!-- The table -->
-<section id="table" class="screen view-table" hidden>
+<section id="table" class="screen view-characters" hidden>
   <canvas id="map"></canvas>
   <header class="bar">
     <a id="home-link" class="home-link" href="/" title="Your campaigns" hidden>⌂</a>
     <span class="room" id="room-name">Table</span>
     <nav class="hub-tabs" aria-label="Hub">
-      <button data-tab="table" class="on"><span>⚔</span>Map</button>
-      <button data-tab="characters"><span>🛡</span>Character</button>
-      <button data-tab="party" class="mobile-only"><span>🎲</span>Party</button>
+      <button data-tab="characters" class="on"><span>🛡</span>Character</button>
+      <button data-tab="party"><span>🎲</span>Party</button>
+      <button data-tab="table"><span>⚔</span>Map</button>
       <button data-tab="journal"><span>📜</span>Journal<i id="tab-journal-dot" class="dot" hidden></i></button>
       <button data-tab="compendium"><span>📖</span>Compendium</button>
       <button data-tab="sessions"><span>📅</span>Sessions<i id="tab-sessions-dot" class="dot" hidden></i></button>
     </nav>
     <span class="grow"></span>
+    <button id="theme-toggle" class="theme-toggle" title="Dark pages / light pages" aria-label="Dark mode">☾</button>
     <span id="dm-status" class="dm off">DM away</span>
     <span id="players" class="players"></span>
   </header>
@@ -86,6 +87,7 @@
     <button data-tool="move" title="Drag your character to where they should go; the DM accepts or declines">➜<span>Move</span></button>
   </nav>
   <aside class="side">
+    <section class="panel party-panel" id="party-cards"></section>
     <section class="panel">
       <h2>On the map</h2>
       <div id="claim"></div>

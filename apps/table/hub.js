@@ -16,11 +16,9 @@
 
   const TABS = ['table', 'journal', 'compendium', 'characters', 'party', 'sessions']
   const narrow = () => window.matchMedia('(max-width: 760px)').matches
-  let tab = 'table'
+  let tab = 'characters'
   function show(t, push = true) {
-    if (!TABS.includes(t)) t = 'table'
-    // The party's things sit beside the map on a big screen: there, "party" is the map.
-    if (t === 'party' && !narrow()) t = 'table'
+    if (!TABS.includes(t)) t = 'characters'
     tab = t
     // Each tab opens on its own first page (a phone shows one page at a time).
     document.body.classList.remove('reading')
@@ -31,9 +29,22 @@
     if (t === 'journal') { unread = false; badge() ; if (!opened && journal.length) openPage(defaultPage()) }
     if (t === 'compendium') loadCompendium()
     if (t === 'table') window.dispatchEvent(new Event('resize'))
-    if (push && location.hash !== `#${t}`) history.replaceState(null, '', t === 'table' ? location.pathname : `#${t}`)
+    if (push && location.hash !== `#${t}`) history.replaceState(null, '', t === 'characters' ? location.pathname : `#${t}`)
   }
   for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => show(b.dataset.tab))
+
+  // Dark pages: the parchment turns to night (remembered on this device).
+  const dark = (on) => {
+    document.body.classList.toggle('dark', on)
+    const t = $('theme-toggle')
+    if (t) t.textContent = on ? '☀' : '☾'
+  }
+  try { dark(localStorage.getItem('bw-table-dark') === '1') } catch {}
+  $('theme-toggle')?.addEventListener('click', () => {
+    const on = !document.body.classList.contains('dark')
+    dark(on)
+    try { localStorage.setItem('bw-table-dark', on ? '1' : '0') } catch {}
+  })
   window.addEventListener('hashchange', () => show(location.hash.slice(1), false))
 
   // ---------------------------------------------------------------- messages
@@ -49,7 +60,7 @@
       comp = m.compendium || null
       renderJournal()
       renderCompMeta()
-      if (location.hash) show(location.hash.slice(1), false)
+      show(location.hash ? location.hash.slice(1) : tab, false)
     } else if (m.t === 'journal') {
       const before = new Set(journal.map((p) => `${p.id}@${p.updated}`))
       journal = m.journal || []

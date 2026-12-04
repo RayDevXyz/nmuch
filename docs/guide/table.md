@@ -177,11 +177,41 @@ many skills, and so on).
 
 ![Reviewing a submitted character](../images/table-character-review.png)
 
-**Seeing their character.** Players click their character to see the sheet: scores, saves and
-skills with their bonuses, hit points, AC, spells, equipment and backstory. The sheet stays in
-BrainWaves, and players see your changes (damage, a level up) within a few seconds. They can
-only see their own characters; the sheet is read-only. When you put their character's token on the map
-you're showing, their page picks that token for them.
+**Seeing their character.** The table site opens on **Character**, laid out like the D&D
+Beyond app, on parchment:
+
+- **The header:** portrait, name, level, race, class and subclass, and hit points (temporary in
+  green).
+- **The stats row:** proficiency bonus, walking speed, initiative and armor class, plus
+  inspiration when they have it.
+- **Abilities, Saves, Senses:** the six abilities as shields (the modifier big, the score
+  below), saving throws as pills (● proficient), and the passive senses and darkvision.
+  Defenses, proficiencies and languages, and skills (● proficient, red ● expertise) follow.
+- **The tabs:**
+
+| Tab | What it shows |
+|---|---|
+| **Actions** | Attacks with their range, hit bonus (or save DC) and damage: equipped weapons (finesse, ranged and proficiency counted), attack cantrips and spells, an unarmed strike. Then what their features let them do in a turn, sorted into actions, bonus actions, reactions and other. |
+| **Spells** | The spellcasting ability, save DC and attack; spells by level, each opening to its casting time, range, components, duration and full text. |
+| **Inventory** | Weight carried against what they can carry (Str × 15), attunement (x/3), each item with its kind, weight, value and text; money. |
+| **Features & Traits** | Class and subclass features by level, racial traits, the background's feature and feats, each with its full text; class options picked and each level's choices. |
+| **Background** | Personality traits, ideals, bonds and flaws (with the background's suggestions), appearance, faith, backstory. |
+| **Notes** | Organizations, allies, enemies, other notes. |
+
+Players write **Background** and **Notes** themselves (**Save**); the rest is yours, in
+BrainWaves. What they write goes into the sheet in BrainWaves: at once while you're live, else
+the next time you go live. The details (attacks, spell and item texts…) come from your 5etools
+with the party, so they show once you've been live with the campaign.
+
+**Party** (the second tab) shows everyone's character as a card: portrait, level, race, class,
+hit points, passive perception, investigation and insight, and armor class. Players see the
+others' cards, never their sheets. Below are the dice and who's on the map. **Map** is third.
+
+**☾** in the top bar turns the pages dark (night mode); **☀** turns them back. Each device
+remembers it.
+
+When you put their character's token on the map you're showing, their page picks that token
+for them.
 
 ![A player's character sheet on the table site](../images/table-character-sheet.png)
 

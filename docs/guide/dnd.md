@@ -247,7 +247,15 @@ it.
   - **Undo** under the level takes the last level up back (spells and expertise included).
   - **Let the player level up:** under the level, lets the player choose all of this themselves
     on the table site; you approve it. See [the table](table.md#leveling-up).
-  - Subclass features and feats are listed on the sheet's Features tab.
+  - Subclass features and feats are listed on the sheet's Features & Traits tab.
+- **The tabs**, as on D&D Beyond: **Actions** (attacks worked out from equipped weapons and
+  attack spells, and what features let the character do as an action, bonus action or reaction),
+  **Spells** (each opens to its details), **Inventory** (weight carried, attunement up to 3,
+  notes on items), **Features & Traits** (full text), **Background** (personality traits,
+  ideals, bonds and flaws with the background's suggestions, appearance, faith, backstory) and
+  **Notes**. Under the skills: proficiencies and languages (from race, class and background;
+  type to add more), senses, and defenses. The player may write Background and Notes on the
+  table site; it comes into the sheet here.
 - **Status:** HP, XP and hit-dice bars.
   - Type an amount, then **Damage**, **Heal** or **Temp** (temporary hit points absorb damage
     first).

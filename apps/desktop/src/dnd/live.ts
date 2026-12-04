@@ -309,6 +309,7 @@ function toBase64(src: string): string {
 export async function partyForTable(campaignId: string) {
   const { loadParty } = await import('./tableCharacters')
   const { allFeatures, levelOptions } = await import('./levelOptions')
+  const { sheetDetails } = await import('./sheetDetails')
   const loaded = await loadParty(campaignId).catch(() => null)
   if (!loaded) return null
   return Promise.all(
@@ -316,6 +317,8 @@ export async function partyForTable(campaignId: string) {
       ...c,
       features: c.sheet ? await allFeatures(c.sheet).catch(() => []) : [],
       next: c.sheet?.levelUpReady && c.sheet.level < 20 ? await levelOptions(c.sheet).catch(() => null) : null,
+      // The full sheet's details (attacks, spells, items, features…) for the players' tabs.
+      details: c.sheet ? await sheetDetails(c.sheet).catch(() => null) : null,
     })),
   )
 }
@@ -647,6 +650,8 @@ export class Live {
           submissions: (m.submissions as Submission[]) ?? [],
           levelups: (m.levelups as LevelUpRequest[]) ?? [],
         })
+        // What players wrote on their sheets while BrainWaves was away.
+        for (const [id, patch] of Object.entries((m.edits as Record<string, Record<string, unknown>>) ?? {})) void this.applyEdit(id, patch)
         break
       case 'players':
         this.set({ players: m.players as Player[] })
@@ -682,6 +687,9 @@ export class Live {
         this.set({ levelups: [...this.state.levelups.filter((x) => x.id !== lu.id), lu] })
         break
       }
+      case 'sheetEdit':
+        void this.applyEdit(m.id as string, m.patch as Record<string, unknown>)
+        break
       case 'levelupDone':
         this.set({ levelups: this.state.levelups.filter((x) => x.id !== m.id) })
         break
@@ -713,6 +721,23 @@ export class Live {
     if (approve) {
       this.lastParty = ''
       void this.pushParty()
+    }
+  }
+
+  /** A player wrote on their own sheet (who they are, their notes): save it into the sheet. */
+  private async applyEdit(id: string, patch: Record<string, unknown>) {
+    try {
+      const { getSheet, saveSheet } = await import('./api')
+      const { PLAYER_FIELDS, normalize } = await import('./rules')
+      const sheet = normalize(await getSheet(id))
+      const next = { ...sheet } as Record<string, unknown>
+      for (const k of PLAYER_FIELDS) if (k in patch) next[k] = patch[k]
+      await saveSheet(id, next as unknown as typeof sheet)
+      this.send({ t: 'sheetEditDone', id })
+      this.lastParty = ''
+      void this.pushParty()
+    } catch {
+      /* the character isn't in this BrainWaves: it waits on the table server */
     }
   }
 

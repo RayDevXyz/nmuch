@@ -83,6 +83,15 @@ async fn next_where(ws: &mut Ws, t: &str, ok: impl Fn(&Value) -> bool) -> Option
     None
 }
 
+/** Characters in a party message that are this player's own (whole sheets). */
+fn own(v: &Value) -> Vec<Value> {
+    v.as_array().map(|a| a.iter().filter(|c| c["mine"] == true).cloned().collect()).unwrap_or_default()
+}
+/** No character in a party message carries a sheet. */
+fn no_sheets(v: &Value) -> bool {
+    v.as_array().is_some_and(|a| a.iter().all(|c| c.get("sheet").is_none() && c["mine"] == false))
+}
+
 fn scene() -> Value {
     json!({
         "title": "Goblin ambush",
@@ -264,13 +273,16 @@ async fn players_submit_characters_the_dm_approves_or_sends_back() {
     // Approved: the DM made the character; it's the player's in the party.
     send(&mut dm, json!({ "t": "review", "id": sid, "approve": true, "characterId": "char-1" })).await;
     send(&mut dm, json!({ "t": "party", "party": [{ "id": "char-1", "name": "Thorin", "sheet": { "level": 1 } }, { "id": "char-2", "name": "Elara" }] })).await;
-    // Players see only their own characters; the DM sees the whole party.
+    // Players see their own characters whole, the others as a summary; the DM sees the sheets.
     let party = next_where(&mut p, "party", |v| v["party"].as_array().is_some_and(|a| !a.is_empty())).await.unwrap();
-    assert_eq!(party["party"].as_array().unwrap().len(), 1, "only their own");
-    assert_eq!(party["party"][0]["id"], "char-1");
-    assert_eq!(party["party"][0]["mine"], true);
+    let mine = own(&party["party"]);
+    assert_eq!(mine.len(), 1, "their own, whole");
+    assert_eq!(mine[0]["id"], "char-1");
+    assert_eq!(mine[0]["sheet"]["level"], 1);
+    let elara = party["party"].as_array().unwrap().iter().find(|c| c["id"] == "char-2").unwrap().clone();
+    assert!(elara.get("sheet").is_none() && elara["summary"].is_object(), "the others: a summary, no sheet");
     let theirs = next(&mut other, "party").await.unwrap();
-    assert_eq!(theirs["party"], json!([]), "a stranger sees no sheets");
+    assert!(no_sheets(&theirs["party"]), "a stranger sees no sheets");
     let all = next_where(&mut dm, "party", |v| v["party"].as_array().is_some_and(|a| a.len() == 2)).await;
     assert!(all.is_some(), "the DM sees everyone");
 
@@ -386,7 +398,7 @@ async fn players_sign_in_on_any_device_and_answer_the_planner() {
     // Knowing the browser id without the session isn't enough.
     let mut thief = join(&addr, &code, &format!("name=Eve&pid={pid}")).await;
     let w = next(&mut thief, "welcome").await.unwrap();
-    assert_eq!(w["party"], json!([]), "an account's id needs its session");
+    assert!(no_sheets(&w["party"]), "an account's id needs its session");
     let (st, _) = http(&addr, "POST", "/api/login", None, &json!({ "name": "Mira", "password": "wrong guess" }).to_string()).await;
     assert_eq!(st, 401);
 
@@ -458,7 +470,7 @@ async fn the_dm_gives_a_character_to_a_player() {
     let (_, body) = http(&addr, "POST", "/api/accounts", None, &json!({ "name": "Mira", "password": "correct horse" }).to_string()).await;
     let token = serde_json::from_str::<Value>(&body).unwrap()["token"].as_str().unwrap().to_string();
     let mut mira = join(&addr, &code, &format!("token={token}")).await;
-    assert_eq!(next(&mut mira, "welcome").await.unwrap()["party"], json!([]), "not hers yet");
+    assert!(no_sheets(&next(&mut mira, "welcome").await.unwrap()["party"]), "not hers yet");
     let mut guest = join(&addr, &code, "name=Bram&pid=GuestBramGuestBram1234").await;
     assert!(next(&mut guest, "welcome").await.is_some());
 
@@ -476,7 +488,7 @@ async fn the_dm_gives_a_character_to_a_player() {
     let (st, body) = http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": mira_id }).to_string()).await;
     assert_eq!(st, 200, "{body}");
     assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["owners"]["npc-hero"], json!(mira_id));
-    let got = next_where(&mut mira, "party", |v| v["party"].as_array().is_some_and(|a| !a.is_empty())).await.unwrap();
+    let got = next_where(&mut mira, "party", |v| !own(&v["party"]).is_empty()).await.unwrap();
     assert_eq!(got["party"][0]["name"], "Sildar", "hers now, on her page at once");
     let (_, body) = http(&addr, "GET", "/api/me", Some(&token), "").await;
     assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["campaigns"][0]["characters"][0]["name"], "Sildar");
@@ -484,10 +496,48 @@ async fn the_dm_gives_a_character_to_a_player() {
     // Moved to the guest, then to nobody.
     let bram_id = bram["id"].as_str().unwrap();
     http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": bram_id }).to_string()).await;
-    assert!(next_where(&mut guest, "party", |v| v["party"][0]["name"] == "Sildar").await.is_some());
-    assert!(next_where(&mut mira, "party", |v| v["party"] == json!([])).await.is_some(), "no longer hers");
+    assert!(next_where(&mut guest, "party", |v| own(&v["party"]).first().is_some_and(|c| c["name"] == "Sildar")).await.is_some());
+    assert!(next_where(&mut mira, "party", |v| own(&v["party"]).is_empty()).await.is_some(), "no longer hers");
     let (st, _) = http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": "nobody-like-this" }).to_string()).await;
     assert_eq!(st, 400);
     let (_, body) = http(&addr, "PUT", &format!("/api/rooms/{code}/players"), Some(KEY), &json!({ "character": "npc-hero", "member": null }).to_string()).await;
     assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["owners"], json!({}));
+}
+
+#[tokio::test]
+async fn players_write_their_own_background_and_notes() {
+    let data = temp();
+    let (addr, _state) = start(&data).await;
+    let code = room(&addr).await;
+    let mut dm = join(&addr, &code, &format!("key={KEY}")).await;
+    assert!(next(&mut dm, "welcome").await.is_some());
+    let mut p = join(&addr, &code, "name=Mira&pid=MiraMiraMiraMira1234").await;
+    assert!(next(&mut p, "welcome").await.is_some());
+    send(&mut p, json!({ "t": "submit", "character": { "name": "Thorin" } })).await;
+    let sid = next(&mut dm, "submission").await.unwrap()["submission"]["id"].as_str().unwrap().to_string();
+    send(&mut dm, json!({ "t": "review", "id": sid, "approve": true, "characterId": "char-1" })).await;
+    send(&mut dm, json!({ "t": "party", "party": [{ "id": "char-1", "name": "Thorin", "sheet": { "level": 1, "hp": { "current": 9, "max": 9 } } }, { "id": "char-2", "name": "Elara", "sheet": {} }] })).await;
+    assert!(next_where(&mut p, "party", |v| !own(&v["party"]).is_empty()).await.is_some());
+
+    // Only these fields, only their own character.
+    send(&mut p, json!({ "t": "sheetEdit", "id": "char-2", "patch": { "backstory": "Not mine" } })).await;
+    assert!(next(&mut p, "error").await.is_some(), "someone else's character");
+    send(&mut p, json!({ "t": "sheetEdit", "id": "char-1", "patch": { "backstory": "Forged in Mithral Hall.", "personality": { "traits": "Quiet" }, "hp": { "current": 99, "max": 99 } } })).await;
+    let edit = next(&mut dm, "sheetEdit").await.unwrap();
+    assert_eq!(edit["patch"]["backstory"], "Forged in Mithral Hall.");
+    assert!(edit["patch"].get("hp").is_none(), "hit points stay the DM's");
+    let mine = next_where(&mut p, "party", |v| own(&v["party"]).first().is_some_and(|c| c["sheet"]["backstory"] == "Forged in Mithral Hall.")).await.unwrap();
+    assert_eq!(own(&mine["party"])[0]["sheet"]["hp"]["max"], 9);
+
+    // BrainWaves away: an old party doesn't undo it, and the DM gets it on coming back.
+    send(&mut dm, json!({ "t": "party", "party": [{ "id": "char-1", "name": "Thorin", "sheet": { "level": 1 } }] })).await;
+    assert!(next_where(&mut p, "party", |v| own(&v["party"]).first().is_some_and(|c| c["sheet"]["personality"]["traits"] == "Quiet")).await.is_some());
+    let mut dm2 = join(&addr, &code, &format!("key={KEY}")).await;
+    let w = next(&mut dm2, "welcome").await.unwrap();
+    assert_eq!(w["edits"]["char-1"]["backstory"], "Forged in Mithral Hall.");
+    // Saved in BrainWaves: nothing waits any more.
+    send(&mut dm2, json!({ "t": "sheetEditDone", "id": "char-1" })).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let mut dm3 = join(&addr, &code, &format!("key={KEY}")).await;
+    assert_eq!(next(&mut dm3, "welcome").await.unwrap()["edits"], json!({}));
 }

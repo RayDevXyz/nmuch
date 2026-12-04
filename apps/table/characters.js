@@ -96,8 +96,9 @@
     else html += `<p class="muted small">${rules ? 'Your DM has closed character creation for now.' : 'Character creation opens once your DM shares the rules.'}</p>`
     box.innerHTML = html
     // The sheet next to the list: the one open, else the first of yours.
-    if (!party.some((c) => c.id === shownSheet) && mineChars.length) shownSheet = mineChars[0].id
+    if (!mineChars.some((c) => c.id === shownSheet) && mineChars.length) shownSheet = mineChars[0].id
     if (shownSheet) renderSheet(shownSheet)
+    renderParty()
     for (const b of box.querySelectorAll('[data-sheet]')) b.classList.toggle('on', b.dataset.sheet === shownSheet)
     box.querySelector('#char-new')?.addEventListener('click', () => openWizard(null))
     for (const b of box.querySelectorAll('[data-sheet]')) b.onclick = () => openSheet(b.dataset.sheet)
@@ -146,53 +147,198 @@
     },
   }
 
+  // The sheet's tab (kept while you move between characters).
+  let sheetTab = 'actions'
+  const SHEET_TABS = [['actions', 'Actions'], ['spells', 'Spells'], ['inventory', 'Inventory'], ['features', 'Features & Traits'], ['background', 'Background'], ['notes', 'Notes']]
+  const ord = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`
+  const para = (t) => (t ? String(t).split('\n\n').map((x) => `<p>${esc(x)}</p>`).join('') : '')
+  const plainPortrait = (p) => (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p || '') ? p : '')
+
   function renderSheet(id) {
-    const c = party.find((x) => x.id === id)
+    const c = party.find((x) => x.id === id && x.mine)
     const target = $('char-sheet')
     if (!c || !target) return
     const s = c.sheet || {}
+    const d = c.details || null
     const lvl = s.level || 1
     const prof = Math.ceil(Math.max(1, lvl) / 4) + 1
     const ab = s.abilities || {}
     const save = (a) => mod(ab[a] ?? 10) + ((s.saves || []).includes(a) ? prof : 0)
     const skill = ([k, , a]) => mod(ab[a] ?? 10) + (s.skills?.[k] || 0) * prof
-    const perception = 10 + skill(SKILLS.find((x) => x[0] === 'perception'))
     const hp = s.hp || {}
-    // The character's picture: only a plain image data URL (it goes into the page as is).
-    const portrait = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s.portrait || '') ? s.portrait : ''
-    target.innerHTML = (
-      `<div class="sheet">
-        <header class="sheet-head ${portrait ? 'with-portrait' : ''}">
-          ${portrait ? `<img class="sheet-portrait" src="${portrait}" alt="">` : ''}
-          <h2>${esc(c.name)}</h2>
-          <p>${esc([s.race, (s.classLabel || (s.class ? `${s.class} ${lvl}` : '')) + (s.subclass ? ` (${s.subclass})` : ''), s.background, s.alignment].filter((x) => x && x.trim()).join(' · '))}${c.player || s.player ? ` <span class="muted">— played by ${esc(c.player || s.player)}</span>` : ''}</p>
+    const portrait = plainPortrait(s.portrait)
+    const senses = d?.senses || [{ name: 'Passive Perception', value: 10 + skill(SKILLS.find((x) => x[0] === 'perception')) }]
+    const pr = d?.proficiencies
+    target.innerHTML = `
+      <div class="ddb">
+        <header class="ddb-head">
+          ${portrait ? `<img class="ddb-portrait" src="${portrait}" alt="">` : `<div class="ddb-portrait none">🛡</div>`}
+          <div class="ddb-who">
+            <h2>${esc(c.name)}</h2>
+            <p>Lvl ${lvl}${s.race ? ` <i>|</i> ${esc(s.race)}` : ''}</p>
+            <p>${esc([s.class, s.subclass].filter(Boolean).join(' · '))}</p>
+            ${c.player || s.player ? `<p class="muted small">Player: ${esc(c.player || s.player)}</p>` : ''}
+          </div>
+          <div class="ddb-hp"><b>${hp.current ?? '—'}</b><span>/${hp.max ?? '—'}${hp.temp ? ` <em>(+${hp.temp})</em>` : ''}</span><small>Hit points</small></div>
         </header>
         ${levelUpBox(c)}
-        <div class="sheet-stats">
-          <div><small>Armor</small><b>${s.ac ?? '—'}</b></div>
-          <div><small>Hit points</small><b>${hp.current ?? '—'}<span>/${hp.max ?? '—'}</span></b>${hp.temp ? `<small>+${hp.temp} temp</small>` : ''}</div>
-          <div><small>Speed</small><b>${s.speed ?? 30}<span> ft</span></b></div>
-          <div><small>Initiative</small><b>${signed(mod(ab.dex ?? 10) + (s.initiativeBonus || 0))}</b></div>
-          <div><small>Proficiency</small><b>${signed(prof)}</b></div>
-          <div><small>Passive perception</small><b>${perception}</b></div>
+        ${(s.conditions || []).length ? `<p class="ddb-conditions">${s.conditions.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
+        <div class="ddb-stats">
+          <div><b>${signed(prof)}</b><small>Prof. bonus</small></div>
+          <div><b>${s.speed ?? 30}<span> ft.</span></b><small>Walking speed</small></div>
+          <div class="boxed"><b>${signed(mod(ab.dex ?? 10) + (s.initiativeBonus || 0))}</b><small>Initiative</small></div>
+          <div><b>${s.ac ?? '—'}</b><small>Armor class</small></div>
+          ${s.inspiration ? `<div class="insp"><b>✦</b><small>Inspiration</small></div>` : ''}
         </div>
-        <div class="sheet-abilities">
-          ${ABILITIES.map((a) => `<div><small>${ABILITY_NAME[a]}</small><b>${signed(mod(ab[a] ?? 10))}</b><span>${ab[a] ?? 10}</span></div>`).join('')}
+        <div class="ddb-body">
+          <div class="ddb-left">
+            <h3 class="ddb-sec">Abilities, Saves, Senses</h3>
+            <div class="ddb-abilities">${ABILITIES.map((a) => `<div class="ddb-shield"><small>${ABILITY_NAME[a]}</small><b>${signed(mod(ab[a] ?? 10))}</b><span>${ab[a] ?? 10}</span></div>`).join('')}</div>
+            <h4 class="ddb-h">Saving Throws</h4>
+            <div class="ddb-saves">${ABILITIES.map((a) => `<div class="ddb-pill ${(s.saves || []).includes(a) ? 'prof' : ''}"><i></i><span>${ABILITY_NAME[a]}</span><b>${signed(save(a))}</b></div>`).join('')}</div>
+            <h4 class="ddb-h">Senses</h4>
+            <div class="ddb-senses">${senses.map((x) => `<div><b>${esc(x.value)}</b><small>${esc(x.name)}</small></div>`).join('')}</div>
+            ${d?.defenses?.length ? `<h4 class="ddb-h">Defenses</h4><p class="ddb-tags">${d.defenses.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
+            ${pr ? `<h4 class="ddb-h">Proficiencies &amp; Languages</h4><dl class="ddb-profs">${[['Armor', pr.armor], ['Weapons', pr.weapons], ['Tools', pr.tools], ['Languages', pr.languages]].map(([k, l]) => `<dt>${k}</dt><dd>${l.length ? l.map(esc).join(', ') : '—'}</dd>`).join('')}</dl>` : ''}
+            <h4 class="ddb-h">Skills</h4>
+            <ul class="ddb-skills">${SKILLS.map((sk) => `<li class="${s.skills?.[sk[0]] === 2 ? 'exp' : s.skills?.[sk[0]] ? 'prof' : ''}"><i></i><span>${sk[1]} <small>${sk[2].toUpperCase()}</small></span><b>${signed(skill(sk))}</b></li>`).join('')}</ul>
+          </div>
+          <div class="ddb-right">
+            <nav class="ddb-tabs" role="tablist">${SHEET_TABS.map(([t, l]) => `<button data-sheet-tab="${t}" class="${sheetTab === t ? 'on' : ''}">${l}</button>`).join('')}</nav>
+            <div class="ddb-tab">${sheetTabHtml(c, d)}</div>
+          </div>
         </div>
-        <div class="sheet-cols">
-          <section><h3>Saving throws</h3><ul class="sheet-list">${ABILITIES.map((a) => `<li class="${(s.saves || []).includes(a) ? 'prof' : ''}"><span>${ABILITY_NAME[a]}</span><b>${signed(save(a))}</b></li>`).join('')}</ul></section>
-          <section><h3>Skills</h3><ul class="sheet-list">${SKILLS.map((sk) => `<li class="${s.skills?.[sk[0]] ? 'prof' : ''}"><span>${sk[1]} <small>${sk[2]}</small></span><b>${signed(skill(sk))}</b></li>`).join('')}</ul></section>
-        </div>
-        ${featuresHtml(c)}
-        ${(s.conditions || []).length ? `<section><h3>Conditions</h3><p>${(s.conditions || []).map(esc).join(', ')}</p></section>` : ''}
-        ${(s.spells || []).length ? `<section><h3>Spells</h3><p>${s.spells.map((x) => `${refLink('spell', x.name)}${x.prepared ? ' ✦' : ''}`).join(', ')}</p></section>` : ''}
-        ${(s.inventory || []).length ? `<section><h3>Equipment</h3><p>${s.inventory.map((x) => `${refLink('item', x.name)}${x.qty > 1 ? ` ×${x.qty}` : ''}`).join(', ')}</p></section>` : ''}
-        ${historyHtml(s)}
-        ${s.backstory ? `<section><h3>Backstory</h3><p class="prose">${esc(s.backstory)}</p></section>` : ''}
-        <p class="muted small">Read-only: your DM keeps this sheet in BrainWaves, and changes show up here.</p>
+        <p class="muted small ddb-foot">Your DM keeps this sheet in BrainWaves; changes show up here. You write your Background and Notes yourself.</p>
       </div>`
-    )
     target.querySelector('[data-levelup]')?.addEventListener('click', () => openLevelUp(c))
+    for (const b of target.querySelectorAll('[data-sheet-tab]')) b.onclick = () => ((sheetTab = b.dataset.sheetTab), renderSheet(id))
+    wireStory(target, c)
+  }
+
+  /** One of the sheet's tabs. */
+  function sheetTabHtml(c, d) {
+    const s = c.sheet || {}
+    if (!d && sheetTab !== 'background' && sheetTab !== 'notes')
+      return `<p class="muted">Your DM's BrainWaves sends the details (attacks, spells, items, features) when they're at the table.</p>${(s.spells || []).length ? `<p>${s.spells.map((x) => refLink('spell', x.name)).join(', ')}</p>` : ''}${(s.inventory || []).length ? `<p>${s.inventory.map((x) => refLink('item', x.name)).join(', ')}</p>` : ''}`
+    switch (sheetTab) {
+      case 'actions': {
+        const W = { action: 'Actions', bonus: 'Bonus actions', reaction: 'Reactions', other: 'Other' }
+        return `
+          <table class="ddb-attacks"><thead><tr><th>Attack</th><th>Range</th><th>Hit / DC</th><th>Damage</th></tr></thead><tbody>
+          ${d.attacks.map((a) => `<tr class="atk-${a.kind}"><td><b>${esc(a.name)}</b>${a.notes ? `<small>${esc(a.notes)}</small>` : ''}</td><td>${esc(a.range)}</td><td class="hit">${esc(a.hit)}</td><td>${esc(a.damage)}</td></tr>`).join('')}
+          </tbody></table>
+          ${d.spellcasting ? `<p class="muted small">Spellcasting (${esc(d.spellcasting.ability)}): save DC <b>${d.spellcasting.dc}</b>, attack <b>${esc(d.spellcasting.attack)}</b></p>` : ''}
+          ${['action', 'bonus', 'reaction', 'other'].map((w) => {
+            const l = d.actions.filter((a) => a.when === w)
+            return l.length ? `<h4 class="ddb-h">${W[w]}</h4>${l.map((a) => `<div class="ddb-action"><b>${esc(a.name)}</b> <small>${esc(a.from)}</small><p>${esc(a.text)}</p></div>`).join('')}` : ''
+          }).join('')}`
+      }
+      case 'spells': {
+        if (!d.spells.length) return `<p class="muted">No spells.</p>`
+        const levels = [...new Set(d.spells.map((x) => x.level))]
+        return `${d.spellcasting ? `<div class="ddb-casting"><div><b>${esc(d.spellcasting.ability)}</b><small>Ability</small></div><div><b>${d.spellcasting.dc}</b><small>Save DC</small></div><div><b>${esc(d.spellcasting.attack)}</b><small>Attack</small></div></div>` : ''}
+          ${levels.map((l) => `<h4 class="ddb-h">${l === 0 ? 'Cantrips' : `${ord(l)} level`}</h4>${d.spells.filter((x) => x.level === l).map((x) => `
+            <details class="ddb-detail"><summary><span>${x.prepared ? '<i class="prep" title="Prepared">●</i> ' : ''}<b>${esc(x.name)}</b></span><small>${esc([x.time, x.range, x.hit, x.damage, x.concentration ? 'Concentration' : '', x.ritual ? 'Ritual' : ''].filter(Boolean).join(' · '))}</small></summary>
+              <p class="muted small">${esc([x.school, x.components, x.duration].filter(Boolean).join(' · '))}</p>${para(x.text)}</details>`).join('')}`).join('')}`
+      }
+      case 'inventory': {
+        const cur = s.currency || {}
+        return `
+          <div class="ddb-carry"><span>Carrying <b>${d.carry.weight} lb</b> / ${d.carry.capacity} lb</span><span class="bar ${d.carry.weight > d.carry.capacity ? 'over' : ''}"><i style="width:${Math.min(100, (d.carry.weight / Math.max(1, d.carry.capacity)) * 100)}%"></i></span><span>Attuned <b>${d.attuned}</b>/3</span></div>
+          ${d.items.length ? d.items.map((it) => `
+            <details class="ddb-detail"><summary><span>${it.equipped ? '<i class="eq" title="Equipped">◆</i> ' : ''}<b>${esc(it.name)}</b>${it.qty > 1 ? ` ×${it.qty}` : ''}${it.attuned ? ' <i class="att" title="Attuned">◈</i>' : ''}</span><small>${esc([it.kind, it.weight ? `${Math.round(it.weight * (it.qty || 1) * 10) / 10} lb` : '', it.value, it.attune ? `attunement${typeof it.attune === 'string' ? ` (${it.attune})` : ''}` : ''].filter(Boolean).join(' · '))}</small></summary>
+              ${it.note ? `<p class="muted"><i>${esc(it.note)}</i></p>` : ''}${para(it.text)}</details>`).join('') : '<p class="muted">An empty pack.</p>'}
+          <div class="ddb-coins">${['pp', 'gp', 'ep', 'sp', 'cp'].map((k) => `<div class="${k}"><b>${cur[k] || 0}</b><small>${k.toUpperCase()}</small></div>`).join('')}</div>`
+      }
+      case 'features': {
+        const groups = [['class', s.class ? `${s.class} features` : 'Class features'], ['subclass', s.subclass || 'Subclass'], ['race', s.race ? `${s.race} traits` : 'Racial traits'], ['background', s.background ? `Background: ${s.background}` : 'Background'], ['feat', 'Feats']]
+        return groups.map(([k, title]) => {
+          const l = d.features.filter((f) => f.from === k)
+          return l.length ? `<h4 class="ddb-h">${esc(title)}</h4>${l.map((f) => `<details class="ddb-detail"><summary><span>${f.level ? `<i class="lv">${f.level}</i> ` : ''}<b>${esc(f.name)}</b></span></summary>${para(f.text)}</details>`).join('')}` : ''
+        }).join('') + featuresHtml(c).replace(/<section><h3>Features<\/h3>[\s\S]*?<\/section>/, '') + historyHtml(s)
+      }
+      case 'background':
+        return storyHtml(c, d, 'background')
+      case 'notes':
+        return storyHtml(c, d, 'notes')
+    }
+    return ''
+  }
+
+  /** Background and Notes: the player writes them (BrainWaves saves them into the sheet). */
+  function storyHtml(c, d, which) {
+    const s = c.sheet || {}
+    const p = s.personality || {}
+    const a = s.appearance || {}
+    const n = s.notes || {}
+    const area = (key, label, value, rows, sugg) => `
+      <label class="ddb-field"><span>${label}${sugg && sugg.length ? `<select data-suggest="${key}"><option value="">Suggestions…</option>${sugg.map((x) => `<option>${esc(x.length > 120 ? x.slice(0, 120) + '…' : x)}</option>`).join('')}</select>` : ''}</span>
+        <textarea data-field="${key}" rows="${rows}">${esc(value || '')}</textarea></label>`
+    if (which === 'background')
+      return `<p class="ddb-bgline"><b>${esc(s.background || 'No background')}</b>${s.alignment ? ` · ${esc(s.alignment)}` : ''}</p>
+        <div class="ddb-story">
+          ${area('personality.traits', 'Personality traits', p.traits, 3, d?.suggestions?.traits)}
+          ${area('personality.ideals', 'Ideals', p.ideals, 2, d?.suggestions?.ideals)}
+          ${area('personality.bonds', 'Bonds', p.bonds, 2, d?.suggestions?.bonds)}
+          ${area('personality.flaws', 'Flaws', p.flaws, 2, d?.suggestions?.flaws)}
+        </div>
+        <h4 class="ddb-h">Appearance</h4>
+        <div class="ddb-appearance">${['gender', 'age', 'height', 'weight', 'eyes', 'hair', 'skin'].map((k) => `<label><span>${k[0].toUpperCase() + k.slice(1)}</span><input data-field="appearance.${k}" value="${esc(a[k] || '')}"></label>`).join('')}<label><span>Faith</span><input data-field="faith" value="${esc(s.faith || '')}"></label></div>
+        ${area('backstory', 'Backstory', s.backstory, 8)}
+        <p class="ddb-save"><button class="gold small" data-save-story>Save</button> <span class="muted small" data-saved></span></p>`
+    return `<div class="ddb-story">
+        ${area('notes.organizations', 'Organizations', n.organizations, 3)}
+        ${area('notes.allies', 'Allies', n.allies, 3)}
+        ${area('notes.enemies', 'Enemies', n.enemies, 3)}
+        ${area('notes.other', 'Other notes', n.other, 6)}
+      </div>
+      <p class="ddb-save"><button class="gold small" data-save-story>Save</button> <span class="muted small" data-saved></span></p>`
+  }
+
+  function wireStory(box, c) {
+    for (const sel of box.querySelectorAll('[data-suggest]'))
+      sel.onchange = () => {
+        const ta = box.querySelector(`[data-field="${sel.dataset.suggest}"]`)
+        if (ta && sel.value) ta.value = ta.value ? `${ta.value}\n${sel.value}` : sel.value
+        sel.value = ''
+      }
+    const btn = box.querySelector('[data-save-story]')
+    if (!btn) return
+    btn.onclick = () => {
+      const patch = {}
+      for (const el of box.querySelectorAll('[data-field]')) {
+        const [k, sub] = el.dataset.field.split('.')
+        if (sub) patch[k] = { ...(c.sheet?.[k] || {}), ...(patch[k] || {}), [sub]: el.value }
+        else patch[k] = el.value
+      }
+      table().send({ t: 'sheetEdit', id: c.id, patch })
+      box.querySelector('[data-saved]').textContent = 'Saved: your DM gets it in BrainWaves.'
+    }
+  }
+
+  // ---------- the party: everyone's character, as the party sees it
+
+  function renderParty() {
+    const box = $('party-cards')
+    if (!box) return
+    if (!party.length) return void (box.innerHTML = '<h2>The party</h2><p class="muted small">No characters yet.</p>')
+    box.innerHTML = `<h2>The party</h2>${party
+      .map((c) => {
+        const s = c.mine ? c.sheet || {} : c.summary || {}
+        const hp = s.hp || {}
+        const pic = plainPortrait(s.portrait)
+        const senses = (c.mine ? c.details?.senses : s.senses) || []
+        const sense = (n) => senses.find((x) => x.name === `Passive ${n}`)?.value ?? '—'
+        return `<div class="pc ${c.mine ? 'mine' : ''}" ${c.mine ? `data-open="${esc(c.id)}"` : ''}>
+          ${pic ? `<img src="${pic}" alt="">` : '<div class="pc-pic">🛡</div>'}
+          <div class="pc-who"><b>${esc(c.name)}</b><span>Lvl ${s.level || 1}${s.race ? ` | ${esc(s.race)}` : ''}</span><span>${esc([s.class, s.subclass].filter(Boolean).join(' · '))}</span>${c.player ? `<small>Player: ${esc(c.player)}</small>` : ''}</div>
+          <div class="pc-hp"><b>${hp.current ?? '—'}</b>/${hp.max ?? '—'}${hp.temp ? ` (${hp.temp})` : ''}<small>Hit points</small></div>
+          <div class="pc-stats"><div><b>${sense('Perception')}</b><small>Passive perception</small></div><div><b>${sense('Investigation')}</b><small>Passive investigation</small></div><div><b>${sense('Insight')}</b><small>Passive insight</small></div><div><b>${s.ac ?? '—'}</b><small>Armor class</small></div></div>
+          ${(s.conditions || []).length ? `<p class="pc-cond">${s.conditions.map(esc).join(', ')}</p>` : ''}
+        </div>`
+      })
+      .join('')}`
+    for (const el of box.querySelectorAll('[data-open]')) el.onclick = () => openSheet(el.dataset.open)
   }
 
   // ---------- what the sheet shows of levels

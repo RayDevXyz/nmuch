@@ -120,6 +120,8 @@ struct Saved {
     owners: BTreeMap<String, String>,
     /// Players who joined this campaign (pid → who they are), so the DM can give them characters.
     members: BTreeMap<String, Member>,
+    /// What players wrote on their own sheets (character id → the fields), until BrainWaves has it.
+    edits: BTreeMap<String, Value>,
     /// The published compendium: `{ publishedAt, sources, counts: { category: n } }` (the
     /// entries themselves are files next to the room's).
     compendium: Value,
@@ -702,6 +704,7 @@ async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<
             "journal": room.saved.journal,
             "submissions": if dm { open_submissions(room) } else { mine(room, pid.as_deref()) },
             "levelups": if dm { open_levelups(room) } else { my_levelups(room, pid.as_deref()) },
+            "edits": if dm { json!(room.saved.edits) } else { json!({}) },
             "screen": room.saved.screen,
             "planner": planner_for(room, if dm { None } else { pid.as_deref() }),
         });
@@ -756,8 +759,9 @@ fn broadcast_players(room: &Room) {
     send_all(room, &json!({ "t": "players", "players": players }), |_| true);
 }
 
-/// The party as one connection sees it. A player gets only their own characters (marked
-/// `mine`); the DM gets everyone. Pids stay here.
+/// The party as one connection sees it. A player gets their own characters whole (marked
+/// `mine`) and the others as a summary (level, hit points, armor class, senses); the DM gets
+/// everyone. Pids stay here.
 fn party_for(room: &Room, dm: bool, pid: Option<&str>) -> Vec<Value> {
     room.saved
         .party
@@ -766,13 +770,39 @@ fn party_for(room: &Room, dm: bool, pid: Option<&str>) -> Vec<Value> {
             let owner = c["id"].as_str().and_then(|id| room.saved.owners.get(id));
             let mine = pid.is_some() && owner.map(String::as_str) == pid;
             if !dm && !mine {
-                return None;
+                // Someone else's character: what the party sees of it (no sheet).
+                let sh = &c["sheet"];
+                let senses: Vec<Value> = c["details"]["senses"].as_array().map(|l| l.iter().take(4).cloned().collect()).unwrap_or_default();
+                return Some(json!({
+                    "id": c["id"], "name": c["name"], "player": c["player"], "mine": false,
+                    "summary": {
+                        "race": sh["race"], "classLabel": sh["classLabel"], "class": sh["class"], "subclass": sh["subclass"], "level": sh["level"],
+                        "hp": sh["hp"], "ac": sh["ac"], "conditions": sh["conditions"], "portrait": sh["portrait"], "senses": senses,
+                    },
+                }));
             }
             let mut c = c.clone();
             c["mine"] = json!(mine);
             Some(c)
         })
         .collect()
+}
+
+/// What a player may write on their own sheet (see BrainWaves' rules.ts, PLAYER_FIELDS).
+const PLAYER_FIELDS: [&str; 5] = ["personality", "appearance", "faith", "notes", "backstory"];
+
+/// Players' edits on top of the party's sheets, until BrainWaves has saved them.
+fn apply_edits(room: &mut Room) {
+    let edits = room.saved.edits.clone();
+    for c in room.saved.party.iter_mut() {
+        let Some(e) = c["id"].as_str().and_then(|id| edits.get(id)).and_then(|e| e.as_object()) else { continue };
+        if !c["sheet"].is_object() {
+            c["sheet"] = json!({});
+        }
+        for (k, v) in e {
+            c["sheet"][k] = v.clone();
+        }
+    }
 }
 
 /// The planner as one connection sees it: each date with who answered what (names, never
@@ -960,6 +990,7 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
                 return reply(room, json!({ "t": "error", "message": "party too large" }));
             }
             room.saved.party = party.iter().filter(|c| c["id"].is_string()).take(100).cloned().collect();
+            apply_edits(room);
             room.dirty = true;
             send_party(room);
         }
@@ -985,6 +1016,13 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             send_mine(room, &pid);
             send_all(room, &json!({ "t": "reviewed", "submission": reviewed }), |c| c.dm);
             send_party(room);
+        }
+        (true, "sheetEditDone") => {
+            // BrainWaves saved what the player wrote: nothing waits any more.
+            let Some(cid) = v["id"].as_str() else { return };
+            if room.saved.edits.remove(cid).is_some() {
+                room.dirty = true;
+            }
         }
         (true, "levelupReviewed") => {
             // Approved: BrainWaves applied it to the sheet (the party follows). Else back with a note.
@@ -1087,6 +1125,29 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             room.dirty = true;
             send_mine(room, &pid);
             send_all(room, &json!({ "t": "submission", "submission": public(&sub) }), |c| c.dm);
+        }
+        (false, "sheetEdit") => {
+            // A player writes on their own character's sheet: who they are, their notes. Only
+            // these fields, only their own character; BrainWaves saves it into the sheet.
+            let (Some(pid), Some(cid)) = (room.conns.get(&id).and_then(|c| c.pid.clone()), v["id"].as_str()) else { return };
+            if room.saved.owners.get(cid).map(String::as_str) != Some(pid.as_str()) {
+                return reply(room, json!({ "t": "error", "message": "That isn't your character." }));
+            }
+            let Some(patch) = v["patch"].as_object() else { return };
+            if serde_json::to_string(patch).map_or(usize::MAX, |s| s.len()) > MAX_CHARACTER {
+                return reply(room, json!({ "t": "error", "message": "That's too long to save." }));
+            }
+            let pending = room.saved.edits.entry(cid.to_string()).or_insert_with(|| json!({}));
+            for (k, val) in patch {
+                if PLAYER_FIELDS.contains(&k.as_str()) && (val.is_string() || val.is_object()) {
+                    pending[k] = val.clone();
+                }
+            }
+            let edit = pending.clone();
+            apply_edits(room);
+            room.dirty = true;
+            send_party(room);
+            send_all(room, &json!({ "t": "sheetEdit", "id": cid, "patch": edit }), |c| c.dm);
         }
         (false, "vote") => {
             // A player's answer to a proposed date: yes, maybe, no (or "" to take it back).
@@ -1428,6 +1489,7 @@ async fn players_assign(State(s): State<AppState>, headers: HeaderMap, Path(code
     }
     if let Some(party) = body.party.filter(|p| serde_json::to_string(p).map_or(0, |s| s.len()) <= MAX_PARTY) {
         room.saved.party = party.into_iter().filter(|c| c["id"].is_string()).take(100).collect();
+        apply_edits(room);
     }
     room.dirty = true;
     send_party(room);

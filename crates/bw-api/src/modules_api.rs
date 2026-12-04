@@ -306,6 +306,26 @@ pub(crate) fn dispatch(
             let d: DndArgs = args(a)?;
             ok(core.burrow_set_connection(&d.url, &d.key).map_err(e)?)
         }
+        // The pages server: its address only (the key stays in the workspace), and what's shared.
+        "pagesServer" => ok(core
+            .pages_server()
+            .map_err(e)?
+            .map(|c| json!({ "url": c.url }))),
+        "pagesSetServer" => {
+            let d: DndArgs = args(a)?;
+            ok(core.pages_set_server(&d.url, &d.key).map_err(e)?)
+        }
+        "pagesShares" => ok(core.pages_shares().map_err(e)?),
+        "pagesSetShare" => {
+            #[derive(Deserialize)]
+            struct A {
+                slug: String,
+                #[serde(default)]
+                share: Value,
+            }
+            let A { slug, share } = args(a)?;
+            ok(core.pages_set_share(&slug, share).map_err(e)?)
+        }
         "dndCampaignTable" => {
             let d: DndArgs = args(a)?;
             ok(core.dnd_campaign_table(&d.id).map_err(e)?)

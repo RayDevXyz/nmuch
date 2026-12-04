@@ -12,24 +12,29 @@ working as before, with its own local workspace.
 GitHub Actions builds the images on pushes to `main`: `ghcr.io/raydevxyz/nmuch` (BrainWaves) on
 every push (`.github/workflows/docker.yml`), and `ghcr.io/raydevxyz/nmuch-table` (the D&D table)
 only when the table's own files change (`.github/workflows/docker-table.yml`: `crates/bw-table`,
-`apps/table`, `deploy/table/Dockerfile`, `Cargo.toml`/`Cargo.lock`). A `v*` tag builds both; to
+`apps/table`, `deploy/table/Dockerfile`, `Cargo.toml`/`Cargo.lock`), and
+`ghcr.io/raydevxyz/nmuch-pages` (the [pages server for shared links](sharing.md)) when
+`crates/bw-pages` or `deploy/pages` change (`.github/workflows/docker-pages.yml`). A `v*` tag builds them all; to
 rebuild the table image by hand, open **Actions → Build & publish the table image → Run workflow**.
 
 1. **Make the images public** (once): on GitHub, go to your profile → **Packages** → `nmuch`
-   (and `nmuch-table`) → **Package settings** → **Change visibility** → Public. Otherwise the
+   (and `nmuch-table`, `nmuch-pages`) → **Package settings** → **Change visibility** → Public. Otherwise the
    server needs a GitHub login to pull them.
 2. **Point your domain** at the VPS: a DNS **A record** for `notes.example.com` (and
-   `table.example.com` if you use the table).
+   `table.example.com` if you use the table, `pages.example.com` if you share pages).
 3. In Cosmos, open **ServApps**, **import a compose file**, and paste
    [`deploy/brainwaves/cosmos-compose.yml`](../../deploy/brainwaves/cosmos-compose.yml). Set
    `BW_TABLE_DM_KEY` to a long random key, or delete the `brainwaves-table` service if you don't
-   use the D&D table.
+   use the D&D table. Set `BW_PAGES_KEY` to another long random key (the *publisher key*), or
+   delete the `brainwaves-pages` service if you don't share pages.
 4. In Cosmos **URLs**, create:
    - `notes.example.com` with target **`http://brainwaves:8080`**;
-   - `table.example.com` with target **`http://brainwaves-table:8090`** (optional).
+   - `table.example.com` with target **`http://brainwaves-table:8090`** (optional);
+   - `pages.example.com` with target **`http://brainwaves-pages:8095`** (optional).
 
    Cosmos provides the HTTPS certificates. Turn **off** Cosmos's own "Authentication required"
-   for both: BrainWaves has its own login, and players must reach the table without one.
+   for all of them: BrainWaves has its own login, and players and readers must reach the table
+   and the shared pages without one.
 5. Open `https://notes.example.com` **right away** and make your account. The first account
    becomes the owner and nobody else can sign up afterwards, so don't leave a fresh install
    waiting.

@@ -30,6 +30,7 @@
 - [Hosting](guide/hosting.md): BrainWaves on your own server (Docker, Cosmos Cloud) with your own login
 - [Sync](guide/sync.md): the desktop app and your server, in sync both ways and offline-friendly
 - [Android](guide/android.md): install it as an app, with a place in the share menu
+- [Sharing pages](guide/sharing.md): read-only links to a page or a whole section, on your own pages server, with a password and expiry
 - [Burrow](guide/burrow.md): bookmarks from Burrow in your pages, and pages saved to Burrow
 
 ## Extending BrainWaves

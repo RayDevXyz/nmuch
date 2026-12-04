@@ -115,6 +115,26 @@ example `http://192.168.1.20:5050/img/`. BrainWaves fetches them itself (a hoste
 https can't load pictures from a plain http address). The pictures you use are kept in the map's
 page.
 
+### Loot: chests players find
+
+Any prop can hold treasure: a chest, sacks, a fallen foe. Select it and choose **Make it loot**:
+
+- **+ Item** puts an item from your 5etools in it (the compendium opens); or type one ("Brass
+  key", "a letter in Elvish") and press Enter. − and + change how many.
+- Type **coins** (pp, gp, ep, sp, cp).
+- **Roll treasure…** rolls on the DMG's tables from your 5etools (`data/loot.json`):
+  individual treasure by challenge rating (coins), treasure hoards (coins, gems, art objects and
+  magic items) or one of Magic Item Tables A–I. What's rolled is added to what's there.
+- **Players can find it**: on (the default), players see a gold glint on it once they can see
+  that spot (the fog and line of sight hide it as they hide the rest). Off, it waits out of
+  sight. Loot on the GM layer is never shown.
+- **No loot** makes it just a prop again.
+
+At the table, a player taps the glint and sees what's in it. They choose which of their
+characters gets it, then **Take** one thing, the coins, or **Take everything**. BrainWaves puts
+it into that character's inventory and purse, takes it out of the chest, and tells everyone who
+took what. The DM's BrainWaves has to be live (it keeps the map and the sheets).
+
 ## 5. Light and sight
 
 Lights come from three places:

@@ -8,6 +8,8 @@ import { getSheet, saveSheet } from './api'
 import { openCompendium } from './Compendium'
 import { ABILITIES, ABILITY_NAME, entries, find, levelLabel, mod, signed, type Ability, type Entry, type Ref } from './fivee'
 import { Entries, OpenRef } from './render'
+import { ActionsTab, BackgroundTab, DetailLine, NotesTab, ProfBox, useDetails } from './SheetTabs'
+import type { Details } from './sheetDetails'
 import {
   initiative,
   undoLevelUp,
@@ -24,13 +26,23 @@ import {
   type Sheet,
 } from './rules'
 
+type Tab = 'actions' | 'spells' | 'inventory' | 'features' | 'background' | 'notes'
+const TABS: [Tab, string][] = [
+  ['actions', 'Actions'],
+  ['spells', 'Spells'],
+  ['inventory', 'Inventory'],
+  ['features', 'Features & Traits'],
+  ['background', 'Background'],
+  ['notes', 'Notes'],
+]
+
 const CONDITIONS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious']
 
 /** A character's sheet, shown at the top of the character's page; the page body is free notes. */
 export function CharacterSheet({ pageId, editable = true }: { pageId: string; editable?: boolean }) {
   const name = useApp((s) => s.pages[pageId]?.title || 'Unnamed hero')
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const [tab, setTab] = useState<'features' | 'spells' | 'inventory'>('features')
+  const [tab, setTab] = useState<Tab>('actions')
   const [levelingUp, setLevelingUp] = useState(false)
   const dirty = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -66,6 +78,8 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
       return next
     })
   useEffect(() => () => clearTimeout(timer.current), [])
+  // Attacks, spell and item details, proficiencies… from the DM's 5etools.
+  const details = useDetails(sheet)
 
   if (!sheet) return <div className="cs-loading">Unrolling the character sheet…</div>
   const levelUpWindow = levelingUp && (
@@ -223,28 +237,26 @@ export function CharacterSheet({ pageId, editable = true }: { pageId: string; ed
                 </li>
               ))}
             </ul>
+            <ProfBox sheet={s} details={details} update={update} editable={editable} />
           </div>
 
           {/* ---- tabs ---- */}
           <div className="cs-panel">
             <div className="cs-tabs" role="tablist">
-              {(['features', 'spells', 'inventory'] as const).map((t) => (
+              {TABS.map(([t, label]) => (
                 <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-                  {t === 'features' ? 'Features' : t === 'spells' ? 'Spells' : 'Inventory'}
+                  {label}
                 </button>
               ))}
             </div>
+            {tab === 'actions' && <ActionsTab details={details} />}
+            {tab === 'spells' && <Spells sheet={s} update={update} editable={editable} details={details} />}
+            {tab === 'inventory' && <Inventory sheet={s} update={update} editable={editable} details={details} />}
             {tab === 'features' && <Features sheet={s} />}
-            {tab === 'spells' && <Spells sheet={s} update={update} editable={editable} />}
-            {tab === 'inventory' && <Inventory sheet={s} update={update} editable={editable} />}
+            {tab === 'background' && <BackgroundTab sheet={s} details={details} update={update} editable={editable} />}
+            {tab === 'notes' && <NotesTab sheet={s} update={update} editable={editable} />}
           </div>
         </div>
-        {s.backstory && (
-          <div className="cs-parchment cs-backstory">
-            <div className="cs-parch-title">✦ Backstory</div>
-            <p>{s.backstory}</p>
-          </div>
-        )}
       </div>
       {levelUpWindow}
     </OpenRef.Provider>
@@ -447,7 +459,8 @@ function FeatLine({ name, source }: { name: string; source: string }) {
   )
 }
 
-function Spells({ sheet: s, update, editable }: { sheet: Sheet; update: (fn: (s: Sheet) => Sheet) => void; editable: boolean }) {
+function Spells({ sheet: s, update, editable, details }: { sheet: Sheet; update: (fn: (s: Sheet) => Sheet) => void; editable: boolean; details: Details | null }) {
+  const info = (name: string, source: string) => details?.spells.find((x) => x.name === name && x.source === source) ?? details?.spells.find((x) => x.name === name)
   const { counts, pactLevel } = slots(s.casting?.progression, s.level)
   const [levels, setLevels] = useState<Record<string, number>>({})
   useEffect(() => {
@@ -509,9 +522,25 @@ function Spells({ sheet: s, update, editable }: { sheet: Sheet; update: (fn: (s:
                     onClick={editable ? () => update((x) => ({ ...x, spells: x.spells.map((y) => (y === sp ? { ...y, prepared: !y.prepared } : y)) })) : undefined}
                   />
                 )}
-                <a href="#" onClick={(e) => (e.preventDefault(), openCompendium({ open: { cat: 'spell', name: sp.name, source: sp.source } }))}>
-                  {sp.name}
-                </a>
+                {(() => {
+                  const d = info(sp.name, sp.source)
+                  return (
+                    <DetailLine
+                      title={<span className="cs-spell-name">{sp.name}</span>}
+                      meta={d ? [d.time, d.range, d.hit, d.damage, d.concentration ? 'Concentration' : '', d.ritual ? 'Ritual' : ''].filter(Boolean).join(' · ') : undefined}
+                      text={d?.text}
+                    >
+                      {d && (
+                        <p className="cs-spell-facts">
+                          <b>{d.school}</b> · {d.time} · {d.range} · {d.components} · {d.duration}{' '}
+                          <a href="#" onClick={(e) => (e.preventDefault(), openCompendium({ open: { cat: 'spell', name: sp.name, source: sp.source } }))}>
+                            open card
+                          </a>
+                        </p>
+                      )}
+                    </DetailLine>
+                  )
+                })()}
                 {editable && (
                   <button className="fv-icon" aria-label={`Remove ${sp.name}`} onClick={() => update((x) => ({ ...x, spells: x.spells.filter((y) => y !== sp) }))}>
                     <Trash2 size={12} />
@@ -540,23 +569,58 @@ function Spells({ sheet: s, update, editable }: { sheet: Sheet; update: (fn: (s:
   )
 }
 
-function Inventory({ sheet: s, update, editable }: { sheet: Sheet; update: (fn: (s: Sheet) => Sheet) => void; editable: boolean }) {
+function Inventory({ sheet: s, update, editable, details }: { sheet: Sheet; update: (fn: (s: Sheet) => Sheet) => void; editable: boolean; details: Details | null }) {
   const [custom, setCustom] = useState('')
   const setItem = (i: number, patch: Partial<Sheet['inventory'][number]>) =>
     update((x) => ({ ...x, inventory: x.inventory.map((it, j) => (j === i ? { ...it, ...patch } : it)).filter((it) => it.qty > 0) }))
   return (
     <div className="cs-inventory">
+      {details && (
+        <p className="cs-carry">
+          <span>
+            Carrying <b>{details.carry.weight} lb</b> of {details.carry.capacity} lb
+          </span>
+          <span className={`cs-carry-bar ${details.carry.weight > details.carry.capacity ? 'over' : ''}`}>
+            <i style={{ width: `${Math.min(100, (details.carry.weight / Math.max(1, details.carry.capacity)) * 100)}%` }} />
+          </span>
+          <span>
+            Attuned <b>{details.attuned}</b>/3
+          </span>
+        </p>
+      )}
       <ul className="cs-list">
         {s.inventory.map((it, i) => (
           <li key={`${it.name}|${i}`}>
             <Pip on={!!it.equipped} title="Equipped" onClick={editable ? () => setItem(i, { equipped: !it.equipped }) : undefined} />
-            {it.source ? (
-              <a href="#" onClick={(e) => (e.preventDefault(), openCompendium({ open: { cat: 'item', name: it.name, source: it.source! } }))}>
-                {it.name}
-              </a>
-            ) : (
-              <span>{it.name}</span>
-            )}
+            {(() => {
+              const d = details?.items[i]
+              return (
+                <DetailLine title={<span className="cs-item-name">{it.name}</span>} meta={d ? [d.kind, d.weight ? `${d.weight * (it.qty || 1)} lb` : '', d.value].filter(Boolean).join(' · ') : undefined} text={d?.text}>
+                  {d && d.attune && (
+                    <label className="cs-attune">
+                      <input
+                        type="checkbox"
+                        checked={!!it.attuned}
+                        disabled={!editable || (!it.attuned && (details?.attuned ?? 0) >= 3)}
+                        onChange={() => setItem(i, { attuned: !it.attuned })}
+                      />{' '}
+                      Attuned {typeof d.attune === 'string' ? `(${d.attune})` : ''}
+                    </label>
+                  )}
+                  {editable ? (
+                    <input className="cs-item-note" placeholder="A note (engraved, borrowed…)" value={it.note ?? ''} onChange={(e) => setItem(i, { note: e.target.value })} />
+                  ) : (
+                    it.note && <p className="cs-faint">{it.note}</p>
+                  )}
+                  {it.source && (
+                    <a href="#" onClick={(e) => (e.preventDefault(), openCompendium({ open: { cat: 'item', name: it.name, source: it.source! } }))}>
+                      open card
+                    </a>
+                  )}
+                </DetailLine>
+              )
+            })()}
+            {it.attuned && <span className="cs-attuned-mark" title="Attuned">◈</span>}
             <span className="cs-qty">
               {editable && (
                 <button className="fv-icon" aria-label="One less" onClick={() => setItem(i, { qty: it.qty - 1 })}>

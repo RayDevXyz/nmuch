@@ -671,3 +671,58 @@ input.cs-stat-value:focus { outline: 1px solid var(--dnd-gold); }
 .sc-assign-row b { font-family: var(--dnd-title, serif); font-weight: 500; color: #e3c27a; }
 .sc-assign-row small { color: #b3a385; font-size: 12.5px; }
 .sc-assign-row select { max-width: 180px; }
+
+/* ---- the full sheet (SheetTabs.tsx): actions, details, background, notes */
+.cs-tabs { flex-wrap: wrap; }
+.cs-actions, .cs-background, .cs-notes { padding: 10px 14px 4px; }
+.cs-attacks { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cs-attacks th { text-align: left; font-family: var(--dnd-title); font-weight: 500; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dnd-faint); padding: 4px 6px; border-bottom: 1px solid var(--dnd-line); }
+.cs-attacks td { padding: 6px; border-bottom: 1px solid rgba(74, 62, 45, 0.5); vertical-align: top; }
+.cs-attacks td b { display: block; font-weight: 600; color: var(--dnd-text); }
+.cs-attacks td small { color: var(--dnd-faint); font-size: 12px; }
+.cs-atk-hit { font-family: var(--dnd-title); color: var(--dnd-gold-bright); white-space: nowrap; }
+.cs-attacks tr.atk-spell td b { color: #c6b3e6; }
+.cs-casting-line { margin: 8px 0 0; color: var(--dnd-muted); font-size: 14px; }
+.cs-action { padding: 6px 0; border-bottom: 1px solid rgba(74, 62, 45, 0.45); }
+.cs-action b { color: var(--dnd-gold-bright); font-weight: 600; }
+.cs-action small { color: var(--dnd-faint); font-size: 12px; margin-left: 4px; }
+.cs-action p { margin: 2px 0 0; font-size: 14px; color: var(--dnd-text); }
+.cs-standard { margin: 6px 0; padding-left: 1.1em; font-size: 13.5px; color: var(--dnd-muted); }
+.cs-standard b { color: var(--dnd-text); }
+.cs-tags { display: grid; grid-template-columns: 6.2em minmax(0, 1fr); gap: 6px; align-items: baseline; padding: 3px 0; font-size: 13.5px; }
+.cs-tags-label { color: var(--dnd-ink-soft, #6d5a3f); font-family: var(--dnd-title); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; }
+.cs-tags-list { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
+.cs-tag { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; border: 1px solid rgba(90, 60, 25, 0.35); border-radius: 2px; }
+.cs-tag button { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; opacity: 0.6; display: inline-flex; }
+.cs-tag-add { width: 7em; border: 0; border-bottom: 1px dotted rgba(90, 60, 25, 0.5); background: transparent; color: inherit; font: inherit; font-size: 13px; }
+.cs-senses li { grid-template-columns: minmax(0, 1fr) auto; }
+.cs-faint { color: var(--dnd-faint); }
+.cs-detail { flex: 1; min-width: 0; }
+.cs-detail summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.cs-detail summary::-webkit-details-marker { display: none; }
+.cs-detail-meta { color: var(--dnd-faint); font-size: 12.5px; }
+.cs-detail[open] summary { color: var(--dnd-gold-bright); }
+.cs-detail-text { margin: 4px 0 6px; padding: 6px 10px; border-left: 2px solid var(--dnd-line); font-size: 13.5px; color: var(--dnd-text); }
+.cs-detail-text p { margin: 0 0 6px; white-space: pre-line; }
+.cs-spell-facts { margin: 4px 0 0; font-size: 13px; color: var(--dnd-muted); }
+.cs-carry { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 10px; align-items: center; margin: 8px 12px; font-size: 13.5px; color: var(--dnd-muted); }
+.cs-carry b { color: var(--dnd-text); }
+.cs-carry-bar { height: 6px; background: #0e0b08; border: 1px solid #3a3022; position: relative; }
+.cs-carry-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8a6a2f, var(--dnd-gold)); }
+.cs-carry-bar.over i { background: linear-gradient(90deg, #8f3a26, #d0623f); }
+.cs-attune { display: block; margin: 4px 0; font-size: 13px; color: var(--dnd-muted); }
+.cs-item-note { width: 100%; margin: 4px 0; padding: 3px 6px; background: #0e0b08; border: 1px solid #3a3022; color: var(--dnd-text); font: inherit; font-size: 13px; }
+.cs-attuned-mark { color: #c6b3e6; margin-left: 4px; }
+.cs-bg-line { margin: 0 0 10px; color: var(--dnd-muted); }
+.cs-bg-line b { color: var(--dnd-gold-bright); font-family: var(--dnd-title); font-weight: 500; letter-spacing: 0.04em; }
+.cs-bg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.cs-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.cs-field-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--dnd-title); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dnd-gold); }
+.cs-suggest { max-width: 55%; font-size: 12px; text-transform: none; letter-spacing: 0; background: #0e0b08; color: var(--dnd-muted); border: 1px solid #3a3022; }
+.cs-field textarea { width: 100%; resize: vertical; padding: 6px 8px; background: #0e0b08; border: 1px solid #3a3022; color: var(--dnd-text); font-family: var(--dnd-body); font-size: 14.5px; line-height: 1.45; }
+.cs-field textarea:focus, .cs-appearance input:focus { outline: none; border-color: var(--dnd-gold); }
+.cs-field-text { margin: 0; white-space: pre-line; font-size: 14.5px; }
+.cs-appearance { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px 10px; margin-bottom: 12px; }
+.cs-appearance label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dnd-faint); }
+.cs-appearance input { padding: 3px 6px; background: #0e0b08; border: 1px solid #3a3022; color: var(--dnd-text); font-family: var(--dnd-body); font-size: 14px; }
+.cs-appearance b { color: var(--dnd-text); font-weight: 400; font-size: 14px; }

@@ -9,6 +9,7 @@ import { forget } from './lighting'
 import { FLOORS, LAYERS, layerOf, OPENINGS, TERRAIN, THEMES, type MapSettings } from './model'
 import { builtinById } from './props'
 import { LIGHT_PRESETS } from './tools'
+import { LootEditor } from './LootEditor'
 import { BIOMES, generate, type Biome, type Size } from './generate'
 import { askJSON } from '../gemini/api'
 import { campaignContext } from '../gemini/context'
@@ -251,6 +252,7 @@ export function MapItemsSection({ doc, items }: { doc: Y.Doc; items: Element[] }
         </div>
       )}
       {one && (one.type === 'prop' || one.type === 'light') && <LightEditor doc={doc} el={one} />}
+      {one && one.type === 'prop' && <LootEditor doc={doc} el={one} />}
       <p className="sc-hint">{hintFor(items)}</p>
     </section>
   )

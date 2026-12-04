@@ -494,3 +494,178 @@ button.link { border: 0; background: none; color: var(--muted); text-decoration:
 }
 .join-card .auth-tabs button { margin-top: 0; width: auto; }
 .join-card form .error { margin: 8px 0 0; }
+
+/* ================================================================ the character sheet, D&D Beyond style (characters.js)
+   Cards and boxes like the D&D Beyond app, in the book's ink and parchment. */
+.ddb { display: flex; flex-direction: column; gap: 12px; }
+.ddb-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.ddb-portrait { width: 76px; height: 76px; object-fit: cover; border: 2px solid var(--rubric); box-shadow: 0 0 0 1px var(--rule), 0 4px 10px rgba(0,0,0,.25); }
+.ddb-portrait.none { display: grid; place-items: center; font-size: 34px; background: rgba(122, 82, 36, .12); }
+.ddb-who h2 { margin: 0; font-family: var(--title); font-weight: 600; font-size: 22px; letter-spacing: .03em; line-height: 1.15; }
+.ddb-who p { margin: 1px 0 0; font-size: 15px; color: var(--ink-soft); }
+.ddb-who i { font-style: normal; color: var(--rule); }
+.ddb-hp { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border: 1px solid var(--rule); background: rgba(122, 82, 36, .08); border-radius: 4px; min-width: 92px; }
+.ddb-hp b { font-family: var(--title); font-size: 26px; color: var(--rubric); line-height: 1; }
+.ddb-hp span { font-size: 14px; color: var(--ink-soft); }
+.ddb-hp em { font-style: normal; color: #4d7a3a; }
+.ddb-hp small, .ddb-stats small, .ddb-senses small, .ddb-casting small, .ddb-coins small, .pc small { font-family: var(--title); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+.ddb-conditions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ddb-conditions span { padding: 2px 10px; border: 1px solid var(--rubric); color: var(--rubric); font-size: 13px; }
+.ddb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 6px; }
+.ddb-stats > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; text-align: center; }
+.ddb-stats b { font-family: var(--title); font-size: 26px; line-height: 1; color: var(--ink); }
+.ddb-stats b span { font-size: 12px; }
+.ddb-stats .boxed { border: 1px solid var(--rule); background: rgba(122, 82, 36, .08); }
+.ddb-stats .insp b { color: var(--rubric); }
+.ddb-body { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 1100px) { .ddb-body { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); } }
+.ddb-sec { margin: 0; padding: 8px 12px; background: rgba(122, 82, 36, .14); border: 1px solid var(--rule); font-family: var(--title); font-size: 13px; letter-spacing: .06em; color: var(--ink); }
+.ddb-h { margin: 14px 0 6px; font-family: var(--title); font-size: 14px; font-weight: 600; letter-spacing: .04em; color: var(--rubric); }
+.ddb-abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+/* A shield: name, the modifier in a box, the score in an oval */
+.ddb-shield { position: relative; display: flex; flex-direction: column; align-items: center; padding: 8px 4px 18px; border: 1px solid var(--rule); background: linear-gradient(180deg, rgba(255,250,235,.35), rgba(122,82,36,.10)); clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%); }
+.ddb-shield small { font-family: var(--title); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.ddb-shield b { margin: 4px 0; padding: 2px 10px; border: 1px solid var(--rule); background: rgba(255,250,235,.4); font-family: var(--title); font-size: 24px; color: var(--ink); }
+.ddb-shield span { padding: 0 12px; border: 1px solid var(--rule); border-radius: 50%; font-size: 14px; background: var(--paper); }
+.ddb-saves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ddb-pill { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 4px 4px 10px; border: 1px solid var(--rule); border-radius: 999px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; font-family: var(--title); }
+.ddb-pill i, .ddb-skills i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ink-soft); }
+.ddb-pill.prof i, .ddb-skills .prof i { background: var(--ink); }
+.ddb-skills .exp i { background: var(--rubric); border-color: var(--rubric); box-shadow: 0 0 0 2px rgba(143, 42, 24, .25); }
+.ddb-pill b { padding: 2px 8px; border: 1px solid var(--rule); border-radius: 999px; font-family: var(--body); font-size: 15px; text-transform: none; }
+.ddb-senses { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+.ddb-senses > div { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border: 1px solid var(--rule); text-align: center; }
+.ddb-senses b { font-family: var(--title); font-size: 18px; }
+.ddb-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.ddb-tags span { padding: 1px 8px; border: 1px solid var(--rule); font-size: 13px; }
+.ddb-profs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 14px; }
+.ddb-profs dt { font-family: var(--title); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); padding-top: 2px; }
+.ddb-profs dd { margin: 0; }
+.ddb-skills { list-style: none; margin: 0; padding: 0; }
+.ddb-skills li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(90, 60, 25, .2); font-size: 14.5px; }
+.ddb-skills small { color: var(--ink-faint); font-size: 11px; }
+.ddb-skills b { min-width: 34px; text-align: center; border: 1px solid var(--rule); padding: 0 4px; }
+.ddb-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 0; border-bottom: 2px solid var(--rule); scrollbar-width: none; }
+.ddb-tabs button { flex: none; padding: 9px 12px; border: 0; background: transparent; color: var(--ink-soft); font-family: var(--title); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.ddb-tabs button.on { color: var(--rubric); border-bottom-color: var(--rubric); }
+.ddb-tab { padding-top: 10px; }
+.ddb-attacks { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ddb-attacks th { text-align: left; font-family: var(--title); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.ddb-attacks td { padding: 7px 6px; border-bottom: 1px solid rgba(90, 60, 25, .2); vertical-align: top; }
+.ddb-attacks td b { display: block; }
+.ddb-attacks td small { color: var(--ink-faint); font-size: 12px; }
+.ddb-attacks .hit { font-family: var(--title); color: var(--rubric); white-space: nowrap; text-align: center; border: 1px solid var(--rule); }
+.ddb-action { padding: 6px 0; border-bottom: 1px solid rgba(90, 60, 25, .2); }
+.ddb-action b { color: var(--rubric-2); }
+.ddb-action small { color: var(--ink-faint); }
+.ddb-action p { margin: 2px 0 0; font-size: 14.5px; }
+.ddb-casting, .ddb-coins { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 6px; margin-bottom: 6px; }
+.ddb-casting > div, .ddb-coins > div { display: flex; flex-direction: column; align-items: center; padding: 6px; border: 1px solid var(--rule); }
+.ddb-casting b, .ddb-coins b { font-family: var(--title); font-size: 18px; }
+.ddb-coins { margin-top: 12px; }
+.ddb-coins .gp b { color: #9a6d1f; } .ddb-coins .pp b { color: #6d7f8f; } .ddb-coins .sp b { color: #7a7a7a; } .ddb-coins .cp b { color: #9a5a2f; }
+.ddb-detail { border-bottom: 1px solid rgba(90, 60, 25, .2); }
+.ddb-detail summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 7px 0; cursor: pointer; list-style: none; }
+.ddb-detail summary::-webkit-details-marker { display: none; }
+.ddb-detail summary small { color: var(--ink-faint); font-size: 12.5px; }
+.ddb-detail[open] summary b { color: var(--rubric); }
+.ddb-detail > p { margin: 0 0 8px; font-size: 14.5px; white-space: pre-line; }
+.ddb-detail i.prep, .ddb-detail i.eq { font-style: normal; color: var(--rubric); font-size: 10px; }
+.ddb-detail i.att { font-style: normal; color: #6a4fa0; }
+.ddb-detail i.lv { display: inline-block; min-width: 22px; text-align: center; font-style: normal; font-family: var(--title); font-size: 11px; border: 1px solid var(--rule); border-radius: 50%; margin-right: 4px; }
+.ddb-carry { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 14px; color: var(--ink-soft); }
+.ddb-carry .bar { height: 7px; border: 1px solid var(--rule); position: relative; }
+.ddb-carry .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8a6a2f, #c9a45c); }
+.ddb-carry .bar.over i { background: linear-gradient(90deg, #8f3a26, #d0623f); }
+.ddb-bgline { margin: 0 0 8px; color: var(--ink-soft); }
+.ddb-bgline b { font-family: var(--title); color: var(--ink); }
+.ddb-story { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.ddb-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.ddb-field > span { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--title); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--rubric); }
+.ddb-field select { max-width: 60%; font-size: 12px; text-transform: none; letter-spacing: 0; background: transparent; color: var(--ink-soft); border: 1px solid var(--rule); }
+.ddb-field textarea, .ddb-appearance input { width: 100%; padding: 6px 8px; background: rgba(255, 250, 235, .45); border: 1px solid var(--rule); color: var(--ink); font-family: var(--body); font-size: 15.5px; line-height: 1.45; resize: vertical; }
+.ddb-appearance { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 10px; margin-bottom: 10px; }
+.ddb-appearance label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-faint); }
+.ddb-save { display: flex; align-items: center; gap: 10px; }
+.ddb-save .gold { width: auto; padding: 0 18px; margin: 0; }
+.ddb-foot { margin: 4px 0 0; }
+
+/* ---------------------------------------------------------------- the Party tab: everyone's card (D&D Beyond's character list) */
+.party-panel { display: none; }
+#table.view-party .party-panel { display: block; }
+.pc { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.pc.mine { cursor: pointer; }
+.pc img, .pc-pic { width: 64px; height: 64px; object-fit: cover; border: 1px solid var(--rule); display: grid; place-items: center; font-size: 28px; background: rgba(122, 82, 36, .1); }
+.pc-who { display: flex; flex-direction: column; min-width: 0; }
+.pc-who b { font-family: var(--title); font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-who span { font-size: 13.5px; color: var(--ink-soft); }
+.pc-hp { display: flex; flex-direction: column; align-items: center; padding: 4px 10px; border: 1px solid var(--rule); font-size: 14px; }
+.pc-hp b { font-family: var(--title); font-size: 20px; color: var(--rubric); line-height: 1; }
+.pc-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
+.pc-stats > div { display: flex; flex-direction: column; align-items: center; }
+.pc-stats b { font-family: var(--title); font-size: 22px; line-height: 1.1; }
+.pc-stats small { font-size: 8.5px; }
+.pc-cond { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--rubric); }
+/* On a big screen the Party tab is a page too, the party first, then dice and the map's players. */
+@media (min-width: 761px) {
+  #table.view-party .side {
+    display: flex !important; position: fixed; z-index: 5; top: 62px; bottom: 10px; left: 50%; right: auto; transform: translateX(-50%);
+    width: min(760px, calc(100% - 20px)); padding: 18px 24px; gap: 14px; overflow-y: auto;
+  }
+  #table.view-party .panel { padding: 0; background: none; border: 0; box-shadow: none; }
+  #table.view-party .panel h2 { color: var(--rubric); border-bottom-color: var(--rule); }
+  #table.view-party .rolls { max-height: none; }
+}
+
+.theme-toggle { width: 32px; height: 28px; border: 1px solid #6b4a2c; background: transparent; color: var(--gilt); cursor: pointer; font-size: 15px; }
+
+/* ================================================================ dark pages (☾ in the bar): the book by night */
+body.dark {
+  --paper: #2a231c; --paper-2: #1f1a15; --ink: #ece0c6; --ink-soft: #c9b593; --ink-faint: #9b8869;
+  --rubric: #e0866a; --rubric-2: #f0a487; --rule: #5f4c35;
+}
+body.dark :is(.hub-list, .hub-read, .modal-card, #table.view-party .side) {
+  box-shadow: inset 0 0 0 6px rgba(0, 0, 0, .25), inset 0 0 0 7px rgba(224, 134, 106, .2), 0 14px 36px rgba(0, 0, 0, .55);
+}
+body.dark .hub-back { background: rgba(31, 26, 21, .95); }
+body.dark .ddb-shield { background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(0, 0, 0, .15)); }
+body.dark .ddb-shield b, body.dark .ddb-field textarea, body.dark .ddb-appearance input { background: rgba(0, 0, 0, .25); }
+body.dark .ddb-hp em { color: #8fc07a; }
+body.dark .who-yes { color: #8fc07a; } body.dark .who-maybe { color: #e0b45c; }
+body.dark .ddb-coins .gp b { color: #e0b45c; }
+@media (max-width: 760px) {
+  .ddb-head { grid-template-columns: auto minmax(0, 1fr); }
+  .ddb-hp { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 8px; }
+  .ddb-portrait { width: 64px; height: 64px; }
+  .ddb-stats { grid-template-columns: repeat(4, 1fr); }
+  .ddb-stats b { font-size: 22px; }
+  .theme-toggle { width: 28px; }
+}
+/* Phones: the shields and pills fit three and two across */
+.ddb-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ddb-saves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ddb-shield, .ddb-pill, .ddb-senses > div { min-width: 0; }
+.ddb-shield small, .ddb-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ddb { min-width: 0; }
+.ddb-body > * { min-width: 0; }
+@media (max-width: 760px) {
+  .ddb-abilities { gap: 6px; }
+  .ddb-shield small { font-size: 8.5px; letter-spacing: .02em; }
+  .ddb-shield b { font-size: 21px; padding: 1px 8px; }
+  .ddb-pill { gap: 5px; padding-left: 7px; font-size: 10.5px; letter-spacing: .01em; }
+  .ddb-pill b { padding: 1px 6px; font-size: 14px; }
+  .ddb-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ddb-senses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ddb-attacks { font-size: 13px; }
+  .ddb-attacks th, .ddb-attacks td { padding: 5px 3px; }
+}
+body.dark .hub-read .hub-back { background: #221c16 !important; color: var(--rubric-2); }
+
+/* ---- loot found on the map (loot.js) */
+.loot-win h2 { margin: 0 0 4px; font-family: var(--title); font-weight: 500; letter-spacing: .06em; color: var(--rubric); }
+.loot-who { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-family: var(--title); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.loot-who select { flex: 1; height: 32px; background: transparent; color: var(--ink); border: 1px solid var(--rule); font-family: var(--body); font-size: 15px; text-transform: none; }
+.loot-list { list-style: none; margin: 8px 0 12px; padding: 0; }
+.loot-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(90, 60, 25, .25); }
+.loot-list small { color: var(--ink-faint); }
+.loot-list button:disabled { opacity: .5; }

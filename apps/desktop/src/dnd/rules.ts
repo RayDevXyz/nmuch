@@ -40,7 +40,7 @@ export interface Sheet {
   /** Spent slots per spell level (index 0 = 1st level). */
   slotsUsed: number[]
   spells: { name: string; source: string; prepared?: boolean }[]
-  inventory: { name: string; source?: string; qty: number; equipped?: boolean }[]
+  inventory: { name: string; source?: string; qty: number; equipped?: boolean; attuned?: boolean; note?: string }[]
   currency: { cp: number; sp: number; ep: number; gp: number; pp: number }
   /** Short status lines, like "Well rested". */
   status: string[]
@@ -54,7 +54,20 @@ export interface Sheet {
   levels?: LevelStep[]
   /** The DM lets the player level this character up on the table site. */
   levelUpReady?: boolean
+  /** Proficiencies beyond what race, class and background give (added by hand). */
+  proficiencies?: { armor?: string[]; weapons?: string[]; tools?: string[]; languages?: string[] }
+  /** Who they are (the Background tab; the player may write it on the table site). */
+  personality?: { traits?: string; ideals?: string; bonds?: string; flaws?: string }
+  appearance?: { gender?: string; age?: string; height?: string; weight?: string; eyes?: string; hair?: string; skin?: string }
+  faith?: string
+  /** The Notes tab. */
+  notes?: { organizations?: string; allies?: string; enemies?: string; other?: string }
+  /** Resistances, immunities, vulnerabilities (beyond the race's). */
+  defenses?: string[]
 }
+
+/** What a player may change on their own sheet from the table site. */
+export const PLAYER_FIELDS = ['personality', 'appearance', 'faith', 'notes', 'backstory'] as const
 
 /** One level up, as it was chosen. */
 export interface LevelStep {

@@ -2,11 +2,13 @@ import { useSyncExternalStore } from 'react'
 import type * as Y from 'yjs'
 import { coreClient } from '../lib/storage'
 import { getState } from '../state/store'
-import { COLORS, readElements, type Element } from '../edgeless/model'
+import { COLORS, readElements, updateElements, type Element } from '../edgeless/model'
 import { computeMap, type MapState } from '../battlemap/compute'
 import { pointIn, tidy } from '../battlemap/geom'
 import { readExplored } from '../battlemap/lighting'
 import { layerOf } from '../battlemap/model'
+import { builtinById } from '../battlemap/props'
+import { lootCount, type Coin, type LootItem } from '../battlemap/loot'
 import { lookOf, renderArchitecture, renderTerrain, svgDocument } from '../battlemap/render'
 import { propSrc, readAssets } from '../battlemap/assets'
 
@@ -352,6 +354,27 @@ export function project(elements: Element[], settings: SceneSettings, title: str
       const status = t.maxHp && t.hp != null ? (t.hp <= 0 ? 'down' : t.hp <= t.maxHp / 2 ? 'bloodied' : '') : ''
       return { ...base, status }
     })
+  // Loot players can find: where they can see it (as a creature would be seen), not on the GM layer.
+  const spot = (xywh: [number, number, number, number]) => {
+    if (!settings.fog && !sight) return true
+    const c: [number, number] = [xywh[0] + xywh[2] / 2, xywh[1] + xywh[3] / 2]
+    if (settings.fog && reveals.some((r) => inside(c[0], c[1], r))) return true
+    if (sight) return pointIn(c, sight.visible)
+    return !settings.fog
+  }
+  const loot = elements
+    .filter((e): e is Element & { type: 'prop' } => e.type === 'prop' && !!e.loot && e.loot.findable !== false && layerOf(e) !== 'gm' && lootCount(e.loot) > 0)
+    .filter((e) => spot(e.xywh))
+    .map((e) => ({
+      id: e.id,
+      name: e.text || (e.asset.startsWith('b:') ? builtinById.get(e.asset.slice(2))?.label : null) || 'Treasure',
+      x: e.xywh[0],
+      y: e.xywh[1],
+      w: e.xywh[2],
+      h: e.xywh[3],
+      items: e.loot!.items.map((i) => ({ name: i.name, source: i.source ?? '', qty: i.qty, note: i.note ?? '' })),
+      coins: e.loot!.coins,
+    }))
   const shown = new Set(tokens.map((t) => t.id))
   const ini = settings.initiative
   return {
@@ -363,6 +386,7 @@ export function project(elements: Element[], settings: SceneSettings, title: str
     fog: settings.fog,
     reveals: settings.fog ? reveals.map((r) => ({ x: r.xywh[0], y: r.xywh[1], w: r.xywh[2], h: r.xywh[3], points: r.points ?? null })) : [],
     tokens,
+    loot,
     initiative: ini && ini.entries.length ? { round: ini.round, turn: visibleTurn(ini, shown), entries: ini.entries.filter((e) => !e.token || shown.has(e.token)).map((e) => ({ name: e.name, init: e.init })) } : null,
     ...(state
       ? {
@@ -687,6 +711,10 @@ export class Live {
         this.set({ levelups: [...this.state.levelups.filter((x) => x.id !== lu.id), lu] })
         break
       }
+      case 'takeLoot':
+        // One at a time: two players grabbing the same thing don't both get it.
+        this.looting = this.looting.then(() => this.takeLoot(m))
+        break
       case 'sheetEdit':
         void this.applyEdit(m.id as string, m.patch as Record<string, unknown>)
         break
@@ -721,6 +749,48 @@ export class Live {
     if (approve) {
       this.lastParty = ''
       void this.pushParty()
+    }
+  }
+
+  /**
+   * A player takes loot on the shown map for their character: the items (whole stacks) and coins
+   * leave the prop and go into the character's inventory; everyone at the table hears of it.
+   */
+  private looting: Promise<void> = Promise.resolve()
+  private async takeLoot(m: Record<string, unknown>) {
+    const fail = (message: string) => this.send({ t: 'lootError', to: m.from, message })
+    const shown = this.shown
+    if (!shown) return fail('Your DM isn’t showing that map any more.')
+    const el = readElements(shown.doc).find((e) => e.id === m.loot)
+    if (!el || el.type !== 'prop' || !el.loot) return fail('There’s nothing there any more.')
+    const want = Array.isArray(m.items) ? new Set((m.items as number[]).filter((i) => Number.isInteger(i))) : null
+    const items: LootItem[] = el.loot.items.filter((_, i) => !want || want.has(i))
+    const coins = m.coins ? el.loot.coins : {}
+    if (!items.length && !Object.values(coins).some((c) => (c ?? 0) > 0)) return fail('Someone else took it first.')
+    try {
+      const { getSheet, saveSheet } = await import('./api')
+      const { normalize } = await import('./rules')
+      const sheet = normalize(await getSheet(String(m.character)))
+      const inventory = [...sheet.inventory]
+      for (const it of items) {
+        const same = inventory.find((x) => x.name === it.name && (x.source ?? '') === (it.source ?? ''))
+        if (same) same.qty += it.qty
+        else inventory.push({ name: it.name, ...(it.source ? { source: it.source } : {}), qty: it.qty, ...(it.note ? { note: it.note } : {}) })
+      }
+      const currency = { ...sheet.currency }
+      for (const [c, n] of Object.entries(coins) as [Coin, number][]) currency[c] = (currency[c] ?? 0) + (n ?? 0)
+      await saveSheet(String(m.character), { ...sheet, inventory, currency })
+      // What's left in the prop.
+      const left = { ...el.loot, items: el.loot.items.filter((_, i) => !(!want || want.has(i))), coins: m.coins ? {} : el.loot.coins }
+      updateElements(shown.doc, { [el.id]: { loot: left } })
+      const what = [...items.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${i.name}`), ...(Object.entries(coins) as [Coin, number][]).filter(([, n]) => n).map(([c, n]) => `${n} ${c}`)]
+      const who = getState().pages[String(m.character)]?.title || 'their character'
+      this.send({ t: 'lootTaken', player: m.player, character: who, what })
+      this.lastParty = ''
+      void this.pushParty()
+      import('../state/store').then(({ toast }) => toast(`${String(m.player || 'A player')} took ${what.join(', ')} for ${who}`))
+    } catch (e) {
+      fail(String(e).replace(/^Error:\s*/, ''))
     }
   }
 

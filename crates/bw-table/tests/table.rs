@@ -541,3 +541,42 @@ async fn players_write_their_own_background_and_notes() {
     let mut dm3 = join(&addr, &code, &format!("key={KEY}")).await;
     assert_eq!(next(&mut dm3, "welcome").await.unwrap()["edits"], json!({}));
 }
+
+#[tokio::test]
+async fn players_take_loot_they_can_see_for_their_own_character() {
+    let data = temp();
+    let (addr, _state) = start(&data).await;
+    let code = room(&addr).await;
+    let mut dm = join(&addr, &code, &format!("key={KEY}")).await;
+    assert!(next(&mut dm, "welcome").await.is_some());
+    let mut p = join(&addr, &code, "name=Mira&pid=MiraMiraMiraMira1234").await;
+    assert!(next(&mut p, "welcome").await.is_some());
+    send(&mut p, json!({ "t": "submit", "character": { "name": "Thorin" } })).await;
+    let sid = next(&mut dm, "submission").await.unwrap()["submission"]["id"].as_str().unwrap().to_string();
+    send(&mut dm, json!({ "t": "review", "id": sid, "approve": true, "characterId": "char-1" })).await;
+    let mut s = scene();
+    s["loot"] = json!([{ "id": "chest", "name": "Chest", "x": 140, "y": 140, "w": 70, "h": 70, "items": [{ "name": "Dagger", "qty": 2 }], "coins": { "gp": 12 } }]);
+    send(&mut dm, json!({ "t": "scene", "scene": s })).await;
+    assert!(next_where(&mut p, "scene", |v| v["scene"]["loot"][0]["id"] == "chest").await.is_some());
+
+    // Not someone else's character, not loot out of sight.
+    send(&mut p, json!({ "t": "takeLoot", "loot": "chest", "character": "char-2", "items": null, "coins": true })).await;
+    assert!(next(&mut p, "error").await.is_some());
+    send(&mut p, json!({ "t": "takeLoot", "loot": "hidden-hoard", "character": "char-1", "items": null, "coins": true })).await;
+    assert!(next(&mut p, "error").await.is_some());
+
+    // BrainWaves does it: the DM gets the ask, and everyone hears what was taken.
+    send(&mut p, json!({ "t": "takeLoot", "loot": "chest", "character": "char-1", "items": [0], "coins": false })).await;
+    let ask = next(&mut dm, "takeLoot").await.unwrap();
+    assert_eq!((ask["character"].as_str(), ask["items"].clone(), ask["coins"].clone(), ask["player"].as_str()), (Some("char-1"), json!([0]), json!(false), Some("Mira")));
+    send(&mut dm, json!({ "t": "lootTaken", "player": "Mira", "character": "Thorin", "what": ["2 × Dagger"] })).await;
+    assert_eq!(next(&mut p, "lootTaken").await.unwrap()["what"][0], "2 × Dagger");
+    send(&mut dm, json!({ "t": "lootError", "to": ask["from"], "message": "Someone took it first." })).await;
+    assert_eq!(next(&mut p, "error").await.unwrap()["message"], "Someone took it first.");
+
+    // No DM at the table: nothing happens.
+    drop(dm);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    send(&mut p, json!({ "t": "takeLoot", "loot": "chest", "character": "char-1", "items": null, "coins": true })).await;
+    assert!(next(&mut p, "error").await.unwrap()["message"].as_str().unwrap().contains("DM"));
+}

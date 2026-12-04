@@ -138,6 +138,8 @@
   $('sheet-back')?.addEventListener('click', () => document.body.classList.remove('reading'))
   // Opening the Character tab on a phone: straight to your own sheet, when you have one.
   window.bwChars = {
+    /** This player's own characters (to take loot for one of them). */
+    mine: () => party.filter((c) => c.mine),
     showMine() {
       const mine = party.filter((c) => c.mine)
       if (!mine.length) return

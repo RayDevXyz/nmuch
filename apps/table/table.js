@@ -59,7 +59,7 @@
     }
   }
   const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m))
-  window.bwTable = { send: (m) => send(m), toast: (m) => toast(m), connect: (code, name) => connect(code, name), me: () => me }
+  window.bwTable = { send: (m) => send(m), toast: (m) => toast(m), connect: (code, name) => connect(code, name), me: () => me, scene: () => scene }
 
   function onMessage(m) {
     window.bwCharacters?.onMessage(m)
@@ -108,6 +108,10 @@
           $('pending').hidden = true
           if (!m.withdrawn) toast(m.accept ? 'The DM accepted your move.' : 'The DM declined your move.')
         }
+        break
+      case 'lootTaken':
+        toast(`${m.player || 'Someone'} took ${(m.what || []).join(', ')} for ${m.character}.`)
+        window.bwLoot?.close()
         break
       case 'error':
         toast(m.message)
@@ -285,6 +289,7 @@
     drawGrid()
     if (scene.vision) drawSight()
     else drawFog()
+    for (const l of scene.loot || []) drawLoot(l, now)
     for (const t of scene.tokens || []) drawToken(t)
     if (pending) drawGhost(pending)
 
@@ -516,6 +521,31 @@
     ctx.restore()
   }
 
+  /** Loot players can find: a gold glint that pulses over the prop (tap it to look inside). */
+  function drawLoot(l, now) {
+    const cx = l.x + l.w / 2, cy = l.y + l.h / 2
+    const r = Math.max(14, Math.min(l.w, l.h) * 0.35)
+    const pulse = 0.5 + 0.5 * Math.sin(now / 450)
+    ctx.save()
+    ctx.globalAlpha = 0.35 + 0.35 * pulse
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.6)
+    g.addColorStop(0, 'rgba(255, 220, 120, .95)')
+    g.addColorStop(1, 'rgba(255, 200, 80, 0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(cx, cy, r * 1.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = '#fff3c4'
+    ctx.font = `${Math.round(r * 0.9)}px serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('✦', cx + Math.cos(now / 700) * r * 0.25, cy - r * 0.1)
+    ctx.restore()
+  }
+  /** The loot under a point (world coordinates), with a little room around it for fingers. */
+  const lootAt = (x, y) => (scene.loot || []).find((l) => x >= l.x - 10 && x <= l.x + l.w + 10 && y >= l.y - 10 && y <= l.y + l.h + 10)
+
   function drawToken(t, alpha = 1) {
     const r = Math.min(t.w, t.h) / 2
     const cx = t.x + t.w / 2, cy = t.y + t.h / 2
@@ -629,7 +659,7 @@
       if (!t) return toast('Choose your character first (on the right).')
       return (dragging = { move: t, ghost: null })
     }
-    dragging = { pan: true, sx: e.offsetX, sy: e.offsetY, view: { ...view } }
+    dragging = { pan: true, sx: e.offsetX, sy: e.offsetY, view: { ...view }, tap: [wx, wy] }
   })
   canvas.addEventListener('pointermove', (e) => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.offsetX, e.offsetY])
@@ -660,6 +690,11 @@
       stroke = null
     }
     if (dragging && dragging.move && dragging.ghost) send({ t: 'move', token: dragging.ghost.token, x: dragging.ghost.x, y: dragging.ghost.y })
+    // A tap (not a drag) on loot: look inside.
+    if (dragging && dragging.pan && dragging.tap && Math.hypot(e.offsetX - dragging.sx, e.offsetY - dragging.sy) < 6) {
+      const l = lootAt(dragging.tap[0], dragging.tap[1])
+      if (l) window.bwLoot?.open(l)
+    }
     if (pointers.size < 2) dragging = null
   }
   canvas.addEventListener('pointerup', end)

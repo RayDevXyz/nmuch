@@ -330,6 +330,7 @@ async fn asset(Path(file): Path<String>) -> Response {
         "characters.js" => (include_bytes!("../../../apps/table/characters.js"), "text/javascript; charset=utf-8"),
         "hub.js" => (include_bytes!("../../../apps/table/hub.js"), "text/javascript; charset=utf-8"),
         "planner.js" => (include_bytes!("../../../apps/table/planner.js"), "text/javascript; charset=utf-8"),
+        "loot.js" => (include_bytes!("../../../apps/table/loot.js"), "text/javascript; charset=utf-8"),
         "account.js" => (include_bytes!("../../../apps/table/account.js"), "text/javascript; charset=utf-8"),
         "table.css" => (include_bytes!("../../../apps/table/table.css"), "text/css; charset=utf-8"),
         "cinzel-500.woff2" => (include_bytes!("../../../apps/table/fonts/cinzel-latin-500-normal.woff2"), "font/woff2"),
@@ -1017,6 +1018,18 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             send_all(room, &json!({ "t": "reviewed", "submission": reviewed }), |c| c.dm);
             send_party(room);
         }
+        (true, "lootTaken") => {
+            // BrainWaves moved it into the character's inventory: everyone hears of it.
+            let msg = json!({ "t": "lootTaken", "player": v["player"], "character": v["character"], "what": v["what"] });
+            send_all(room, &msg, |c| !c.screen && !c.dm);
+        }
+        (true, "lootError") => {
+            let Some(to) = v["to"].as_u64() else { return };
+            let msg = json!({ "t": "error", "message": v["message"] }).to_string();
+            if let Some(c) = room.conns.get(&to) {
+                let _ = c.tx.send(msg);
+            }
+        }
         (true, "sheetEditDone") => {
             // BrainWaves saved what the player wrote: nothing waits any more.
             let Some(cid) = v["id"].as_str() else { return };
@@ -1125,6 +1138,27 @@ fn handle(s: &AppState, code: &str, id: u64, v: Value) {
             room.dirty = true;
             send_mine(room, &pid);
             send_all(room, &json!({ "t": "submission", "submission": public(&sub) }), |c| c.dm);
+        }
+        (false, "takeLoot") => {
+            // A player takes loot they found on the map, for one of their characters. BrainWaves
+            // (which keeps the map and the sheets) does it: the DM has to be at the table.
+            let (Some(pid), Some(cid)) = (room.conns.get(&id).and_then(|c| c.pid.clone()), v["character"].as_str()) else { return };
+            if room.saved.owners.get(cid).map(String::as_str) != Some(pid.as_str()) {
+                return reply(room, json!({ "t": "error", "message": "That isn't your character." }));
+            }
+            let Some(loot) = v["loot"].as_str() else { return };
+            if !room.saved.scene["loot"].as_array().is_some_and(|l| l.iter().any(|x| x["id"] == json!(loot))) {
+                return reply(room, json!({ "t": "error", "message": "You can't see that from here." }));
+            }
+            if !room.conns.values().any(|c| c.dm) {
+                return reply(room, json!({ "t": "error", "message": "Your DM isn't at the table right now." }));
+            }
+            let items: Vec<u64> = v["items"].as_array().map(|a| a.iter().filter_map(Value::as_u64).take(100).collect()).unwrap_or_default();
+            let msg = json!({
+                "t": "takeLoot", "from": id, "player": name_of(room, id), "character": cid, "loot": loot,
+                "items": if v["items"].is_array() { json!(items) } else { Value::Null }, "coins": v["coins"] == json!(true),
+            });
+            send_all(room, &msg, |c| c.dm);
         }
         (false, "sheetEdit") => {
             // A player writes on their own character's sheet: who they are, their notes. Only

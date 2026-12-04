@@ -157,6 +157,8 @@ export interface PropEl extends Base {
   asset: string
   light?: Light
   flip?: boolean
+  /** What's in it (a chest, a body): players who find it take it (battlemap/loot.ts). */
+  loot?: import('../battlemap/loot').Loot
 }
 /** A light on its own (a glowing crystal, sunlight through a hole); only the DM sees its marker. */
 export interface LightEl extends Base {

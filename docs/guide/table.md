@@ -441,6 +441,8 @@ stored `screen`) and `screen`, and doesn't count as a player.
 | DM | `{t:"rules", rules}` | The character rules, with the options players choose from. |
 | DM | `{t:"party", party}` | The campaign's characters and their sheets; each player sees which are theirs (`mine`). |
 | DM | `{t:"review", id, approve, note, characterId?}` | Approve a submission (BrainWaves made `characterId`) or send it back. |
+| player | `{t:"takeLoot", loot, character, items, coins}` | Take loot shown on the map (`scene.loot`) for their own character: `items` are indices (`null` for all), `coins` true or false. Sent on to the DM's BrainWaves, which answers `lootTaken` (to everyone) or `lootError`. |
+| DM | `{t:"lootTaken", player, character, what}` / `{t:"lootError", to, message}` | Loot moved into a sheet / why not (to that player only). |
 | player | `{t:"vote", id, answer}` | Answer a proposed date: `yes`, `maybe`, `no` (or `""` to take it back). |
 | DM | `{t:"levelupReviewed", id, approve, note}` | Answer a player's level up (approved: BrainWaves applied it and sends the party). |
 | player | `{t:"levelup", id, choice}` | A level up for their own character, when its sheet has `levelUpReady` (the DM let it). |
@@ -458,7 +460,8 @@ stored `screen`) and `screen`, and doesn't count as a player.
 - `cargo test -p bw-table`: the dice roller; a DM and players over real WebSockets (claims,
   move requests, decisions, pings, rolls, the DM key); pictures and persistence
   across a restart; characters submitted, sent back, resubmitted and approved, ownership, and
-  a player finding their character again after a restart.
+  a player finding their character again after a restart; loot taken only for a player's own
+  character, only when it's on the map and the DM is there.
 - `cargo test -p bw-core --test dnd`: battle map pages, scene settings, token and reveal
   validation; a campaign's room and character rules.
 - End to end (Playwright, a DM in BrainWaves and a player in a second browser) for a battle map,

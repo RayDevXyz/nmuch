@@ -141,6 +141,20 @@ export async function checkSubmission(sub: Submission, rules: CharacterRules): P
     const cost = scores.reduce((n, s) => n + (POINT_COST[s] ?? 99), 0)
     if (cost > 27) out.push(`Point buy costs ${cost > 900 ? 'more than allowed (a score outside 8–15)' : cost} of 27 points.`)
   } else if (scores.some((n) => n < 3 || n > 18)) out.push(`Scores ${scores.join(', ')} go outside 3–18 before racial bonuses.`)
+  if (c.selection) {
+    // The builder's choices, checked against the DM's own 5etools.
+    const { selectionFrom } = await import('./creationLibrary')
+    const { missing, scoreProblems, STEPS } = await import('./creation')
+    const { sel, lib } = await selectionFrom(c.selection, sub.player)
+    out.push(...scoreProblems(sel))
+    for (const st of STEPS) {
+      if (st.id === 'identity') continue
+      const m = missing(st.id, sel, lib)
+      out.push(...m.other.filter((x) => !out.includes(x)))
+      for (const p of m.prompts) out.push(`${st.title}: “${p.title.replace(/:$/, '')}” isn't chosen.`)
+    }
+    return out
+  }
   const cls = c.class && opts.classes.find((x) => x.name === c.class!.name && x.source === c.class!.source)
   if (cls) {
     const off = c.skills.filter((k) => !cls.skills.from.includes(k))
@@ -153,6 +167,15 @@ export async function checkSubmission(sub: Submission, rules: CharacterRules): P
 /** The sheet an approved submission becomes (the wizard's rules, at the campaign's level). */
 export async function sheetFor(sub: Submission, rules: CharacterRules): Promise<Sheet> {
   const c = sub.character
+  if (c.selection) {
+    // Built with the table site's builder: the same rules as "New character", from the DM's 5etools.
+    const { selectionFrom } = await import('./creationLibrary')
+    const { buildCharacter } = await import('./creation')
+    const { sel, lib } = await selectionFrom(c.selection, sub.player)
+    let sheet = buildCharacter(sel, lib)
+    for (let l = 1; l < Math.max(1, Math.min(20, rules.level || 1)); l++) sheet = levelUp(sheet)
+    return sheet
+  }
   const get = async (cat: 'race' | 'class' | 'background', o: { name: string; source: string } | null) => (o ? ((await find({ cat, name: o.name, source: o.source }).catch(() => null))?.raw ?? null) : null)
   const [race, cls, background] = await Promise.all([get('race', c.race), get('class', c.class), get('background', c.background)])
   const base = Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => [a, Math.max(1, Math.min(30, Number(c.base?.[a]) || 10))])) as Sheet['abilities']

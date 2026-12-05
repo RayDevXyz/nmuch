@@ -147,12 +147,22 @@ the same link. Players who stay connected see "DM away" in the meantime.
 
 ## 4. Players build their characters
 
-Under **Characters** on the table site, players click **Create a character** and fill in a
-short form: a name, race, class, background and alignment, their ability scores, the class's
-skills, and a backstory if they like. The options come from your 5etools, limited by the
-campaign's rules. Nothing joins the campaign until you approve it.
+Under **Characters** on the table site, players click **Create a character** and get the same
+six-step builder as BrainWaves' own **New character** ([D&D guide](dnd.md#4-for-players-characters)):
+identity and alignment, background, class, species, ability scores, and a review, with pop-ups for
+every choice (ability increases, equipment or gold, skills, subraces and lineages, 1st-level
+spells, instruments, languages). It fills the screen on a phone. The last button is **Send**:
+nothing joins the campaign until you approve it. A character that's waiting or was sent back
+reopens with everything chosen, to change and **Resend**.
 
-![Building a character on the table site](../images/table-character-new.png)
+| ![Step 1, with your note](../images/table-builder-identity.webp) | ![Class choices](../images/table-builder-class.webp) | ![Waiting for the DM](../images/table-builder-sent.webp) |
+|---|---|---|
+
+**Where the options come from.** When you go live (and when you change the rules), BrainWaves
+sends the table server what the builder needs: the backgrounds, classes and species your rules
+allow, with the items, feats and spells they refer to and what each class asks for at 1st level.
+Players don't need 5etools. It's about 2 MB, sent compressed. Until it has arrived (or with an
+older BrainWaves), players get the earlier short form.
 
 **The rules** are in the campaign's **Players' table** panel, under **Character rules**:
 
@@ -161,13 +171,15 @@ campaign's rules. Nothing joins the campaign until you approve it.
 - how ability scores are made: standard array, point buy, rolled (players enter what they
   rolled), or the player's choice;
 - which books races, classes and backgrounds may come from;
-- a note shown above the form (house rules, what fits the setting).
+- a note shown above the builder (house rules, what fits the setting).
+- With **one** method, the builder offers only that one ("rolled" offers 4d6 and custom scores).
 
 **Reviewing.** Submissions wait under **Characters to review**, on the campaign page and on
 battle maps, while you're live, and they wait on the server while you're not. Click one to see
 the character: its scores and the sheet it will get, its backstory, and any problems BrainWaves
-finds against your rules (a race from a book you don't allow, a point buy over 27 points, too
-many skills, and so on).
+finds against your rules (a race from a book you don't allow, a point buy over 27 points, a
+choice the builder still needs, and so on). BrainWaves checks the choices against your own
+5etools, not what the player's browser sent.
 
 - **Approve** makes the character in your Characters database, linked to the campaign, with
   the same rules as BrainWaves' own **New character**. It joins **The party** on the campaign
@@ -425,6 +437,9 @@ A signed-in player adds `&token=<session>`: the account's id and name are used i
 page's. Accounts: `POST /api/accounts` `{ name, password, pid? }` and `POST /api/login`
 `{ name, password }` (both answer `{ token, name, pid }`), `POST /api/logout`, `GET /api/me`
 (the player's campaigns), all with `Authorization: Bearer <token>`. Planner (DM key):
+`GET|PUT /api/rooms/<code>/creation` (the character builder's data: PUT with the DM key, a JSON
+object; GET is gzipped and cached, asked for with `?v=<when it was sent>`, which `welcome` and a
+`creation` message give players);
 `GET|PUT /api/rooms/<code>/planner` (`{ proposals: [{ id?, at, note }], chosen }`, `at` in ms);
 `GET|PUT /api/rooms/<code>/players` (who joined, as `{ id, name, account }` without browser ids,
 and `owners`; a PUT `{ character, member, party? }` gives a character to a player, or to
@@ -447,13 +462,13 @@ stored `screen`) and `screen`, and doesn't count as a player.
 | DM | `{t:"levelupReviewed", id, approve, note}` | Answer a player's level up (approved: BrainWaves applied it and sends the party). |
 | player | `{t:"levelup", id, choice}` | A level up for their own character, when its sheet has `levelUpReady` (the DM let it). |
 | DM | `{t:"screen", screen}` | What the TV page shows: `{mode: "blank"\|"slide"\|"saver", title, slide, saver, effect}`; pictures as `{hash}` (sent as `image` first). Stored, sent to screens only. |
-| player | `{t:"submit", id?, character}` | Submit a character, or resubmit one that's waiting or was sent back. |
+| player | `{t:"submit", id?, character}` | Submit a character, or resubmit one that's waiting or was sent back. From the builder, `character.selection` holds every choice (entries by name and source); BrainWaves builds the sheet from it. |
 | player | `{t:"withdraw", id}` | Take back a submission that isn't approved yet. |
 | player | `{t:"claim", token}` | "This one's me" (player characters only). |
 | player | `{t:"move", token, x, y}` | Ask to move their character (x, y: the token's new center). |
 | anyone | `{t:"ping", x, y}` / `{t:"draw", points}` | A ping, or a drawing that fades after 8 seconds. |
 | anyone | `{t:"roll", expr, label?, private?}` | Roll dice (`private` only for the DM). |
-| server | `welcome`, `scene`, `players`, `dm`, `ping`, `draw`, `roll`, `request` (DM only), `pending`, `decided`, `rules`, `party`, `submissions` (a player's own), `submission` / `reviewed` / `withdrawn` (DM only), `levelups` (a player's own), `levelup` / `levelupDone` (DM only), `error` | |
+| server | `welcome`, `scene`, `players`, `dm`, `ping`, `draw`, `roll`, `request` (DM only), `pending`, `decided`, `rules`, `party`, `submissions` (a player's own), `submission` / `reviewed` / `withdrawn` (DM only), `levelups` (a player's own), `levelup` / `levelupDone` (DM only), `creation` (`{at}`: new builder data), `error` | |
 
 ### Tests
 

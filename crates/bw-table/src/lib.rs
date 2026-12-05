@@ -62,6 +62,7 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
+use tower_http::compression::CompressionLayer;
 
 const MAX_SCENE: usize = 4 << 20;
 const MAX_IMAGE: usize = 24 << 20;
@@ -81,6 +82,9 @@ const MAX_CATEGORY: usize = 48 << 20;
 /// One journal page (pictures are inside it).
 const MAX_PAGE: usize = 16 << 20;
 const MAX_JOURNAL: usize = 500;
+/// The character builder's data (the options the DM allows, with the items, feats and spells
+/// they refer to).
+const MAX_CREATION: usize = 24 << 20;
 /// What players may read: the player-facing 5e content (no monsters).
 pub const CATEGORIES: [&str; 7] = ["spell", "item", "race", "class", "background", "feat", "condition"];
 
@@ -134,6 +138,9 @@ struct Saved {
     /// Level ups players chose for their characters, one per character:
     /// `{ id (the character), pid, player, name, level, choice, status, note, at }`.
     levelups: Vec<Value>,
+    /// When BrainWaves last sent the character builder's data (ms; 0: never). The data itself
+    /// is a file next to the room's.
+    creation: u64,
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -267,6 +274,10 @@ impl AppState {
         self.0.data.join("rooms").join(format!("{code}-compendium-{cat}.data"))
     }
 
+    fn creation_path(&self, code: &str) -> PathBuf {
+        self.0.data.join("rooms").join(format!("{code}-creation.data"))
+    }
+
     fn page_path(&self, code: &str, id: &str) -> PathBuf {
         self.0.data.join("rooms").join(format!("{code}-page-{id}.data"))
     }
@@ -277,7 +288,8 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(page))
         .route("/join/{code}", get(page))
         .route("/screen/{code}", get(screen_page))
-        .route("/assets/{file}", get(asset))
+        // Gzipped when the browser accepts it (the character builder's script is ~300 kB).
+        .route("/assets/{file}", get(asset).layer(CompressionLayer::new()))
         .route("/health", get(|| async { "ok" }))
         .route("/api/rooms", post(create_room))
         .route("/api/rooms/{code}/image/{hash}", get(image))
@@ -285,6 +297,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/rooms/{code}/compendium/{cat}",
             get(compendium_category).put(put_category).layer(DefaultBodyLimit::max(MAX_CATEGORY)),
+        )
+        .route(
+            "/api/rooms/{code}/creation",
+            get(creation_get).layer(CompressionLayer::new()).put(creation_put).layer(DefaultBodyLimit::max(MAX_CREATION)),
         )
         .route("/api/rooms/{code}/journal", get(journal_list))
         .route("/api/rooms/{code}/planner", get(planner_get).put(planner_put))
@@ -332,6 +348,9 @@ async fn asset(Path(file): Path<String>) -> Response {
         "planner.js" => (include_bytes!("../../../apps/table/planner.js"), "text/javascript; charset=utf-8"),
         "loot.js" => (include_bytes!("../../../apps/table/loot.js"), "text/javascript; charset=utf-8"),
         "account.js" => (include_bytes!("../../../apps/table/account.js"), "text/javascript; charset=utf-8"),
+        // The character builder, built from BrainWaves' wizard (apps/desktop: pnpm build:table).
+        "builder.js" => (include_bytes!("../../../apps/table/builder.js"), "text/javascript; charset=utf-8"),
+        "builder.css" => (include_bytes!("../../../apps/table/builder.css"), "text/css; charset=utf-8"),
         "table.css" => (include_bytes!("../../../apps/table/table.css"), "text/css; charset=utf-8"),
         "cinzel-500.woff2" => (include_bytes!("../../../apps/table/fonts/cinzel-latin-500-normal.woff2"), "font/woff2"),
         "cinzel-700.woff2" => (include_bytes!("../../../apps/table/fonts/cinzel-latin-700-normal.woff2"), "font/woff2"),
@@ -523,6 +542,38 @@ async fn compendium_category(State(s): State<AppState>, Path((code, cat)): Path<
     }
 }
 
+// ---------------------------------------------------------------- the character builder's data
+
+/// What the character builder chooses from (a JSON object from BrainWaves), replacing what was there.
+async fn creation_put(State(s): State<AppState>, headers: HeaderMap, Path(code): Path<String>, body: axum::body::Bytes) -> Response {
+    if let Err(r) = dm_room(&s, &headers, &code) {
+        return r;
+    }
+    if serde_json::from_slice::<serde_json::Map<String, Value>>(&body).is_err() {
+        return (StatusCode::BAD_REQUEST, "not a JSON object").into_response();
+    }
+    if write_atomic(&s.creation_path(&code), &body).await.is_err() {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "could not save it").into_response();
+    }
+    let mut rooms = s.0.rooms.lock().unwrap();
+    let Some(room) = rooms.get_mut(&code) else { return StatusCode::NOT_FOUND.into_response() };
+    room.saved.creation = now_ms();
+    room.dirty = true;
+    send_all(room, &json!({ "t": "creation", "at": room.saved.creation }), |_| true);
+    Json(json!({ "at": room.saved.creation })).into_response()
+}
+
+async fn creation_get(State(s): State<AppState>, Path(code): Path<String>) -> Response {
+    if !room_exists(&s, &code) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match tokio::fs::read(s.creation_path(&code)).await {
+        // The page asks with ?v=<when it was sent>, so new data is a new URL.
+        Ok(bytes) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=86400")], bytes).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct NewPage {
@@ -702,6 +753,7 @@ async fn session(s: AppState, code: String, dm: bool, screen: bool, pid: Option<
             "rules": room.saved.rules,
             "party": party_for(room, dm, pid.as_deref()),
             "compendium": room.saved.compendium,
+            "creation": room.saved.creation,
             "journal": room.saved.journal,
             "submissions": if dm { open_submissions(room) } else { mine(room, pid.as_deref()) },
             "levelups": if dm { open_levelups(room) } else { my_levelups(room, pid.as_deref()) },

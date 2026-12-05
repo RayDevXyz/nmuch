@@ -5,7 +5,7 @@ import { ancestors, withPage } from '../state/actions'
 import { getState } from '../state/store'
 import { getRoles } from './api'
 import { allEntries, enabledSources, entries, type Category } from './fivee'
-import { createRoom, getCampaignTable, getTable, setCampaignTable, type Table } from './live'
+import { createRoom, getCampaignTable, getTable, setCampaignTable, type CharacterRules, type Table } from './live'
 
 /**
  * The players' hub on the table server: what BrainWaves publishes there for a campaign.
@@ -70,6 +70,21 @@ export async function ensureRoom(campaignId: string): Promise<string> {
   const code = await createRoom(t.server.replace(/\/+$/, ''), t.key, { name, code: ct.room ?? undefined })
   if (ct.room !== code) await setCampaignTable(campaignId, { room: code })
   return code
+}
+
+// ---------------------------------------------------------------- the character builder
+
+const sentPacks = new Map<string, string>()
+/**
+ * Send the table site's character builder what it chooses from (the options the campaign's rules
+ * allow, with the items, feats and spells they refer to). Only sent again when it changed.
+ */
+export async function publishCreationPack(room: string, rules: CharacterRules): Promise<void> {
+  const { creationPack } = await import('./creationLibrary')
+  const json = JSON.stringify(await creationPack(rules))
+  if (sentPacks.get(room) === json) return
+  await send('PUT', `/api/rooms/${room}/creation`, json)
+  sentPacks.set(room, json)
 }
 
 // ---------------------------------------------------------------- the compendium

@@ -1,3 +1,4 @@
+import type { SentSelection } from './creation'
 import { useSyncExternalStore } from 'react'
 import type * as Y from 'yjs'
 import { coreClient } from '../lib/storage'
@@ -98,6 +99,8 @@ export interface Submission {
     skills: string[]
     alignment?: string
     backstory?: string
+    /** Everything chosen in the table site's builder (the simple form leaves it out). */
+    selection?: SentSelection
   }
 }
 
@@ -651,6 +654,12 @@ export class Live {
     const { rules } = await getCampaignTable(this.campaignId)
     const { ruleOptions } = await import('./tableCharacters')
     this.send({ t: 'rules', rules: { ...rules, ...(await ruleOptions(rules)) } })
+    // The builder's data goes over HTTP (it's large); players use the simple form until it's there.
+    const room = this.state.room
+    if (room)
+      void import('./hub')
+        .then(({ publishCreationPack }) => publishCreationPack(room, rules))
+        .catch((e) => console.warn('Could not send the character builder its data:', e))
   }
 
   /** Send the party's sheets (only when they changed). */

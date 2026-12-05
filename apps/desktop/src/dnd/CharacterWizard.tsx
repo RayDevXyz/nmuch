@@ -1,9 +1,6 @@
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Dices, Info, Search, Shuffle, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { openPage } from '../state/actions'
-import { getState, toast } from '../state/store'
-import { createCharacter, refreshRoles } from './api'
 import {
   ALIGNMENTS,
   alignmentName,
@@ -30,71 +27,63 @@ import {
   type Selection,
   type Step,
 } from './creation'
-import { ABILITIES, ABILITY_NAME, entries, mod, signed, type Ability, type Entry, type Raw } from './fivee'
-import { levelOptions, loadSpellSources, onList } from './levelOptions'
+import type { Loaded } from './creationData'
+import { ABILITIES, ABILITY_NAME, mod, signed, type Ability, type Entry, type Raw } from './fivee'
+import type { LevelOptions } from './levelOptions'
 import { Entries } from './render'
-import { emptySheet } from './rules'
 
 /**
  * "New character": six steps, each with the choices it needs in pop-ups: a name and alignment,
  * a background, a class, a species, ability scores, and a review. The rules are in creation.ts.
+ * The same wizard runs in BrainWaves (CharacterWizardHost.tsx: from 5etools, making the
+ * character) and on the table site (tableBuilder.tsx: from the DM's creation pack, sending the
+ * choices to the DM): a `WizardSource` says where the data comes from and what Create does.
  */
 
-let request: { campaign?: string | null } | null = null
-const listeners = new Set<() => void>()
-const set = (r: typeof request) => {
-  request = r
-  listeners.forEach((l) => l())
-}
-export const openCharacterWizard = (opts: { campaign?: string | null } = {}) => set(opts)
-
-export function CharacterWizardHost() {
-  const r = useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => request)
-  return r ? <Wizard campaign={r.campaign ?? null} close={() => set(null)} /> : null
-}
-
-// ---------------------------------------------------------------- loading what 5etools has
-
-interface Loaded {
-  lib: Library
-  backgrounds: Entry[]
-  classes: Entry[]
-  races: Entry[]
-  error: string | null
+export interface WizardSource {
+  load: () => Promise<Loaded>
+  /** What a class asks for at 1st level. */
+  levelOne: (cls: Entry) => Promise<LevelOptions | null>
+  /** Create (or send) the character. Throws to keep the wizard open. */
+  finish: (sel: Selection, lib: Library) => Promise<void>
+  /** The ability score methods allowed (default: all). */
+  methods?: Method[]
+  /** Shown above the first step (the DM's note). */
+  note?: string
+  /** Where to start (a character sent back to be changed). */
+  initial?: Selection
+  /** The last button's label (default: Create). */
+  finishLabel?: string
+  /** Ask for the player's name (default: yes). */
+  askPlayer?: boolean
+  /** Where the wizard is drawn (default: the workspace). */
+  portal?: Element
 }
 
-function useLibrary(): Loaded | null {
+// ---------------------------------------------------------------- loading
+
+function useLibrary(source: WizardSource): Loaded | null {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   useEffect(() => {
     let live = true
-    const get = (cat: 'race' | 'class' | 'background' | 'item' | 'feat' | 'spell') => entries(cat).catch((e) => (cat === 'class' ? Promise.reject(e) : ([] as Entry[])))
-    Promise.allSettled([get('background'), get('class'), get('race'), get('item'), get('feat'), get('spell'), loadSpellSources()]).then((r) => {
-      if (!live) return
-      const v = <T,>(i: number, empty: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<T>).value : empty)
-      const sources = v<Raw>(6, {})
-      const races = v<Entry[]>(2, [])
-      setLoaded({
-        backgrounds: v<Entry[]>(0, []),
-        classes: v<Entry[]>(1, []),
-        races: races.filter((e) => !e.raw.parentRace),
-        error: r[1].status === 'rejected' ? String((r[1] as PromiseRejectedResult).reason).replace(/^Error:\s*/, '') : null,
-        lib: { races, items: v<Entry[]>(3, []), feats: v<Entry[]>(4, []), spells: v<Entry[]>(5, []), onList: (s, c) => onList(s, c, sources) },
-      })
-    })
+    source.load().then(
+      (l) => live && setLoaded(l),
+      (e) => live && setLoaded({ backgrounds: [], classes: [], races: [], error: String(e).replace(/^Error:\s*/, ''), lib: { races: [], items: [], feats: [], spells: [], onList: () => false } }),
+    )
     return () => void (live = false)
-  }, [])
+  }, [source])
   return loaded
 }
 
-const fresh = (): Selection => ({
+const fresh = (method: Method = 'standard'): Selection => ({
   name: '',
   player: '',
   alignment: '',
   background: null,
   cls: null,
   race: null,
-  method: 'standard',
-  base: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
+  method,
+  base: method === 'pointbuy' ? { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 } : method === 'standard' ? { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } : { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
   rolled: null,
   answers: {},
   level1: null,
@@ -102,9 +91,9 @@ const fresh = (): Selection => ({
 
 // ---------------------------------------------------------------- the wizard
 
-function Wizard({ campaign, close }: { campaign: string | null; close: () => void }) {
-  const data = useLibrary()
-  const [sel, setSel] = useState<Selection>(fresh)
+export function Wizard({ source, close }: { source: WizardSource; close: () => void }) {
+  const data = useLibrary(source)
+  const [sel, setSel] = useState<Selection>(() => source.initial ?? fresh(source.methods?.[0]))
   const [step, setStep] = useState(0)
   /** Pop-ups to show, one after another (the first is open). */
   const [queue, setQueue] = useState<string[]>([])
@@ -144,8 +133,7 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
     if (kind === 'cls' && !same) {
       // What the class asks at 1st level comes from the level-up rules, for a "level 0" character.
       setBusy(true)
-      const s0 = { ...emptySheet(), level: 0, class: e.name, classSource: e.source, ...(e.raw.spellcastingAbility ? { casting: { ability: e.raw.spellcastingAbility as Ability, progression: e.raw.casterProgression ?? 'full' } } : {}) }
-      const level1 = await levelOptions(s0).catch(() => null)
+      const level1 = await source.levelOne(e).catch(() => null)
       setBusy(false)
       next = { ...next, level1 }
     }
@@ -175,17 +163,10 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
     if (!lib) return
     setBusy(true)
     try {
-      const sheet = buildCharacter(sel, lib)
-      const name = sel.name.trim() || 'Unnamed hero'
-      const id = await createCharacter(name, sheet, campaign)
-      await refreshRoles()
+      await source.finish(sel, lib)
       close()
-      toast(`${name} is ready`)
-      // The new page reaches the app's page list a moment later.
-      const go = (tries = 30) => (openWhenReady(id) ? undefined : tries > 0 && setTimeout(() => go(tries - 1), 100))
-      go()
-    } catch (e) {
-      toast(`Could not create the character: ${String(e).replace(/^Error:\s*/, '')}`)
+    } catch {
+      // The source said what went wrong.
     } finally {
       setBusy(false)
     }
@@ -194,6 +175,7 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
   const next = () => (step === STEPS.length - 1 ? void create() : setStep(step + 1))
   const back = () => (step === 0 ? close() : setStep(step - 1))
 
+  const finishLabel = source.finishLabel ?? 'Create'
   return createPortal(
     <div className="cc-backdrop dnd-theme" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="cc" role="dialog" aria-label="New character">
@@ -221,20 +203,23 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
                 {ready && <Check size={22} className="cc-done" aria-label="Done" />}
               </h2>
               <p className={`cc-hint ${ready ? 'ok' : ''}`}>
-                {!lib ? 'Loading from 5etools…' : ready ? (step === STEPS.length - 1 ? 'Ready: create your character.' : 'Ready: tap Next to continue.') : left.other[0] ?? 'Complete the required choices to unlock Next.'}
+                {!lib ? 'Loading…' : ready ? (step === STEPS.length - 1 ? (finishLabel === 'Create' ? 'Ready: create your character.' : `Ready: tap ${finishLabel}.`) : 'Ready: tap Next to continue.') : left.other[0] ?? 'Complete the required choices to unlock Next.'}
               </p>
             </div>
             <button className="cc-next" disabled={!ready || busy} onClick={next}>
-              {step === STEPS.length - 1 ? 'Create' : 'Next'} <ChevronRight size={18} />
+              {step === STEPS.length - 1 ? finishLabel : 'Next'} <ChevronRight size={18} />
             </button>
           </div>
         </header>
         <div className="cc-body" ref={body}>
-          {offline && <div className="cc-error">Your 5etools isn't reachable ({data!.error}). You can still make the character and fill in the sheet by hand.</div>}
+          {offline && <div className="cc-error">{data!.error}</div>}
           {!data ? (
-            <div className="cc-empty">Loading races, classes and backgrounds from your 5etools…</div>
+            <div className="cc-empty">Loading backgrounds, classes and species…</div>
           ) : id === 'identity' ? (
-            <Identity sel={sel} set={setSel} info={setAbout} />
+            <>
+              {source.note && <p className="cc-dm-note">{source.note}</p>}
+              <Identity sel={sel} set={setSel} info={setAbout} askPlayer={source.askPlayer !== false} />
+            </>
           ) : id === 'background' || id === 'class' || id === 'species' ? (
             <ListStep
               key={id}
@@ -249,7 +234,7 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
               onInfo={setAbout}
             />
           ) : id === 'attributes' ? (
-            <Attributes sel={sel} set={setSel} lib={data.lib} />
+            <Attributes sel={sel} set={setSel} lib={data.lib} methods={source.methods} />
           ) : (
             <Review sel={sel} lib={data.lib} prompts={prompts} onPrompt={(k) => setQueue([k])} set={setSel} />
           )}
@@ -270,13 +255,13 @@ function Wizard({ campaign, close }: { campaign: string | null; close: () => voi
         )}
       </div>
     </div>,
-    document.querySelector('.workspace') ?? document.body,
+    source.portal ?? document.querySelector('.workspace') ?? document.body,
   )
 }
 
 // ---------------------------------------------------------------- step 1: name and alignment
 
-function Identity({ sel, set, info }: { sel: Selection; set: (s: Selection) => void; info: (a: { title: string; body: ReactNode }) => void }) {
+function Identity({ sel, set, info, askPlayer }: { sel: Selection; set: (s: Selection) => void; info: (a: { title: string; body: ReactNode }) => void; askPlayer: boolean }) {
   const tip = (label: string, key: string) => (
     <button className="cc-info" aria-label={`About ${label}`} onClick={() => info({ title: label, body: <p>{ALIGNMENTS.about[key]}</p> })}>
       <Info size={18} />
@@ -290,7 +275,7 @@ function Identity({ sel, set, info }: { sel: Selection; set: (s: Selection) => v
           <Shuffle size={22} />
         </button>
       </div>
-      <input className="cc-player" placeholder="Player (optional)" aria-label="Player" value={sel.player} onChange={(e) => set({ ...sel, player: e.target.value })} />
+      {askPlayer && <input className="cc-player" placeholder="Player (optional)" aria-label="Player" value={sel.player} onChange={(e) => set({ ...sel, player: e.target.value })} />}
       <div className="cc-align" role="radiogroup" aria-label="Alignment">
         <span />
         {ALIGNMENTS.cols.map((c) => (
@@ -577,7 +562,7 @@ const METHODS: [Method, string][] = [
   ['custom', 'Custom'],
 ]
 
-function Attributes({ sel, set, lib }: { sel: Selection; set: (s: Selection) => void; lib: Library }) {
+function Attributes({ sel, set, lib, methods }: { sel: Selection; set: (s: Selection) => void; lib: Library; methods?: Method[] }) {
   const b = bonuses(sel, lib)
   const total = totals(sel, lib)
   const pick = (m: Method) => {
@@ -628,7 +613,7 @@ function Attributes({ sel, set, lib }: { sel: Selection; set: (s: Selection) => 
       <h3 className="cc-section">Current bonuses</h3>
       <p className="cc-bonus">{by.size ? [...by].map(([from, l]) => `${l.join(', ')} from ${from}`).join('; ') : 'None yet: your background (2024) or species (2014) gives them.'}</p>
       <div className="cc-tabs" role="tablist">
-        {METHODS.map(([m, label]) => (
+        {METHODS.filter(([m]) => !methods || methods.includes(m)).map(([m, label]) => (
           <button key={m} role="tab" aria-selected={sel.method === m} className={sel.method === m ? 'on' : ''} onClick={() => pick(m)}>
             {label}
           </button>
@@ -714,10 +699,4 @@ function Review({ sel, lib, prompts, onPrompt, set }: { sel: Selection; lib: Lib
       )}
     </div>
   )
-}
-
-function openWhenReady(id: string): boolean {
-  if (!getState().pages[id]) return false
-  openPage(id, 'replace')
-  return true
 }

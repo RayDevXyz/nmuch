@@ -31,8 +31,10 @@ const brief = (e: Entry, max: number): Entry => ({ ...e, raw: { ...e.raw, entrie
 /** The creation pack the table site's builder uses: the options the campaign allows, and what they refer to. */
 export async function creationPack(rules: CharacterRules): Promise<CreationPack> {
   const l = await loadLibrary()
+  if (l.error) throw new Error(`your 5etools isn't reachable: ${l.error}`)
   const ok = allowed(rules)
   const classes = l.classes.filter(ok)
+  if (!classes.length) throw new Error(l.classes.length ? 'the books your rules allow have no classes' : 'your 5etools has no classes')
   const backgrounds = l.backgrounds.filter(ok)
   const top = l.races.filter(ok)
   const tops = new Set(top.map(keyOf))

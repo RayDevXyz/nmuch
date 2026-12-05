@@ -75,6 +75,9 @@
     if ((m.t === 'welcome' || m.t === 'party') && $('table')?.classList.contains('view-characters') && !document.body.classList.contains('reading')) window.bwChars?.showMine()
   }
 
+  /** Whether the DM lets players build characters now. */
+  const canCreateNow = () => !!rules && rules.open !== false && (rules.classes || []).length > 0
+
   /** Ids of the characters (pages) that are this player's. */
   const mineIds = () => party.filter((c) => c.mine).map((c) => c.id)
 
@@ -86,7 +89,7 @@
     const mineChars = party.filter((c) => c.mine)
     const open = subs.filter((s) => s.status !== 'approved')
     const others = party.filter((c) => !c.mine)
-    const canCreate = rules && rules.open !== false && (rules.classes || []).length > 0
+    const canCreate = canCreateNow()
     let html = ''
     for (const c of mineChars) {
       const s = c.sheet || {}
@@ -101,7 +104,12 @@
     }
     if (!mineChars.length && !open.length) html += `<p class="muted">You have no character in this campaign yet.</p>`
     if (canCreate) html += `<button class="gold wide" id="char-new">✦ Create a character</button>`
-    else html += `<p class="muted small">${rules ? 'Your DM has closed character creation for now.' : 'Character creation opens once your DM shares the rules.'}</p>`
+    else
+      html += `<p class="muted small">${
+        !rules ? 'Character creation opens once your DM shares the rules.'
+        : rules.open === false ? 'Your DM has closed character creation for now.'
+        : 'Character creation isn’t ready: your DM’s BrainWaves has no classes to offer (their 5etools isn’t reachable, or the rules allow no books with classes).'
+      }</p>`
     box.innerHTML = html
     // The sheet next to the list: the one open, else the first of yours.
     if (!mineChars.some((c) => c.id === shownSheet) && mineChars.length) shownSheet = mineChars[0].id
@@ -180,6 +188,7 @@
     const senses = d?.senses || [{ name: 'Passive Perception', value: 10 + skill(SKILLS.find((x) => x[0] === 'perception')) }]
     const pr = d?.proficiencies
     target.innerHTML = `
+      ${canCreateNow() ? `<div class="ddb-actions"><button class="gold small" data-new-char>✦ New character</button></div>` : ''}
       <div class="ddb">
         <header class="ddb-head">
           ${portrait ? `<img class="ddb-portrait" src="${portrait}" alt="">` : `<div class="ddb-portrait none">🛡</div>`}
@@ -221,6 +230,7 @@
         <p class="muted small ddb-foot">Your DM keeps this sheet in BrainWaves; changes show up here. You write your Background and Notes yourself.</p>
       </div>`
     target.querySelector('[data-levelup]')?.addEventListener('click', () => openLevelUp(c))
+    target.querySelector('[data-new-char]')?.addEventListener('click', () => openWizard(null))
     for (const b of target.querySelectorAll('[data-sheet-tab]')) b.onclick = () => ((sheetTab = b.dataset.sheetTab), renderSheet(id))
     wireStory(target, c)
   }
@@ -601,6 +611,7 @@
         <h2>${sub ? 'Edit your character' : 'Create a character'}</h2>
         ${rules.note ? `<p class="wiz-note">${esc(rules.note)}</p>` : ''}
         <p class="muted small">Your DM checks the character before it joins the campaign${rules.level > 1 ? `; it starts at level ${rules.level}` : ''}.</p>
+        ${creationAt ? '' : '<p class="muted small">This is the short form: the step-by-step builder opens once your DM’s BrainWaves (updated) is live at the table.</p>'}
         <label>Name<input name="name" maxlength="60" value="${esc(d.name)}" placeholder="Thorin Oakenshield" /></label>
         <div class="wiz-grid">
           ${races.length ? `<label>Race<select name="race"><option value="">Choose…</option>${opt(races, d.race)}</select><span class="wiz-info" id="race-info"></span></label>` : ''}

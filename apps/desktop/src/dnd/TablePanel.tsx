@@ -502,6 +502,7 @@ function LevelUpReview({ live, req, close }: { live: Live; req: LevelUpRequest; 
 
 /** How players build characters for this campaign. */
 export function RulesSection({ live, campaignId }: { live: Live; campaignId: string }) {
+  const { builder, status } = useLive(live)
   const [rules, setRules] = useState<CharacterRules | null>(null)
   const [sources, setSources] = useState<{ source: string; count: number }[] | null>(null)
   const [open, setOpen] = useState(false)
@@ -536,6 +537,20 @@ export function RulesSection({ live, campaignId }: { live: Live; campaignId: str
           <input type="checkbox" checked={rules.open} onChange={(e) => void save({ open: e.target.checked })} /> players may submit characters
         </label>
       </div>
+      {status === 'live' && builder.status !== 'off' && (
+        <p className={builder.status === 'error' ? 'sc-error' : 'sc-hint'}>
+          {builder.status === 'sending'
+            ? 'Sending the character builder its options…'
+            : builder.status === 'ready'
+              ? 'Players build with the step-by-step builder.'
+              : `Players get the short form: the builder's options didn't reach the table (${builder.error}). `}
+          {builder.status === 'error' && (
+            <button className="sc-link" onClick={() => void live.pushRules()}>
+              Send again
+            </button>
+          )}
+        </p>
+      )}
       <button className="sc-link" onClick={() => setOpen((o) => !o)}>
         {open ? 'Hide the rules' : `Level ${rules.level} · ${rules.method === 'any' ? 'any ability method' : rules.method} · ${rules.sources ? `${rules.sources.length} sources` : 'all sources'}`}
       </button>

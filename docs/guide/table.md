@@ -164,6 +164,13 @@ allow, with the items, feats and spells they refer to and what each class asks f
 Players don't need 5etools. It's about 2 MB, sent compressed. Until it has arrived (or with an
 older BrainWaves), players get the earlier short form.
 
+- **In BrainWaves**, under **Character rules**, a line says whether it arrived: "Players build
+  with the step-by-step builder", or why not (for example, your 5etools isn't reachable), with
+  **Send again**.
+- **On the table site**, **Create a character** is under your characters, and **✦ New
+  character** is above your sheet (on a phone the Character tab opens on your sheet). When your
+  DM's BrainWaves has no classes to offer, players see why instead of the button.
+
 **The rules** are in the campaign's **Players' table** panel, under **Character rules**:
 
 - whether players may submit characters now;

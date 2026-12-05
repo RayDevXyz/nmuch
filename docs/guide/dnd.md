@@ -200,18 +200,44 @@ server (Docker). See [the table](table.md).
 ## 4. For players: characters
 
 Type **`/character`** in any page (or press **New character** on the Characters database, or
-**+ Character** on a campaign page). The wizard asks for:
+**+ Character** on a campaign page). The builder takes six steps. It fills the whole screen on a
+phone, and **Next** stays locked until the step's required choices are made. The arrow at the top
+goes back a step without losing anything.
 
-1. **Name** and **player**.
-2. **Race**, **class** and **background**, from your 5etools.
-3. **Ability scores:** standard array, point buy (27 points) or rolled/manual. Racial bonuses are
-   added and shown.
-4. **Class skills.** Skills from your background are already ticked.
+1. **Basic identity.** A name (the shuffle button suggests one), the player, and an alignment on a
+   Lawful / Neutral / Chaotic × Good / Neutral / Evil grid. Each ⓘ explains that part of it.
+2. **Background.** Search, and filter by **All**, **2024** or **2014** rules. Each card lists the
+   ability scores, skills, tools and feat it gives. Picking one asks for what it leaves open:
+   - **Ability score increases** (2024): +2 to one and +1 to another, or +1 to three.
+   - **Equipment:** the bundle (option A) or the gold (option B).
+   - Any skill, tool or feat choices.
+3. **Class.** Pop-ups for its skills (your background's are marked and can't be picked twice),
+   its starting equipment or the gold instead, and what it chooses at 1st level: a subclass if it
+   gets one then, a fighting style, expertise, cantrips and spells.
+4. **Species.** Pop-ups for a subrace, lineage or ancestry (a dragonborn's Draconic Ancestry, an
+   elf's lineage), a size where there's a choice, and any ability, skill or feat it lets you pick.
+5. **Attributes.** **Standard** array, **Point Buy** (27 points), **4d6 Roll** (drop the lowest)
+   or **Custom**. The arrows swap scores in the standard array and in a roll, or add and take
+   points otherwise. **Current bonuses** shows what your background and species add, and each row
+   shows the final score and modifier.
+6. **Review & finalize.** The build, proficiencies, equipment, feats, spells and details on one
+   page, room for a backstory, and the choices still left (a bard's musical instruments, extra
+   languages). **Create** makes the character.
 
-Under each race, class and background you choose, **Read more** opens what your 5etools says
-about it: a race's traits, a background's features, a class's proficiencies, saving throws,
-subclasses and 1st-level features. Players get the same on the table site when they build a
-character: the full entry when you've published the compendium, otherwise a few sentences.
+| ![Identity](../images/create-identity.webp) | ![Ability score pop-up](../images/create-asi.webp) | ![Class choices](../images/create-class.webp) |
+|---|---|---|
+| ![Attributes](../images/create-attributes.webp) | ![Review](../images/create-review.webp) | |
+
+Every ⓘ opens what your 5etools says about the option: a species' traits, a background's
+features, a class's proficiencies, saving throws, subclasses and 1st-level features.
+
+The sheet starts complete: scores with every bonus, hit points, armor class (worn armor, a shield,
+or a barbarian's or monk's unarmored defense), saves, skills and expertise, tools and languages,
+feats, resistances, the starting gear (armor and weapons equipped) and coins, and the spells you
+chose, prepared.
+
+Players on the table site still build characters with the simpler form; the rules behind this
+builder (`creation.ts`) are kept apart from its screens so the table site can use them too.
 
 The character gets a page with the **sheet** at the top, and room for backstory and notes below
 it.
@@ -353,7 +379,13 @@ BrainWaves' module system (phase 6) runs the D&D module as a first-party module,
 **Browser (scripted, against a small 5etools-format site I built from the free SRD content)**
 - **Compendium:** search, a stat block, following a link.
 - **Campaign:** a five-room arc, the current objective, cycling a beat's status.
-- **Character:** wizard choices High Elf, Wizard, Acolyte, standard array and two skills. The
+- **Character builder** (phone size and desktop): all six steps with Criminal (2024, +2 DEX
+  +1 INT), Bard, Blue dragonborn and the standard array, plus point buy and 4d6 swaps along the
+  way. The sheet has STR 15, DEX 16, CON 13, INT 13, WIS 10, CHA 8; 9 HP; AC 14 (leather);
+  Alert; lightning resistance; 35 GP; two cantrips and four 1st-level spells, all from the 2024
+  book. Rules were also checked for a 2014 half-elf soldier fighter, elf subraces, 2024 elf
+  lineages and a 2024 human (size, skill and origin feat).
+- **Character (older test):** High Elf, Wizard, Acolyte, standard array and two skills. The
   results checked against the rules:
 
   | Value | Result |
@@ -376,10 +408,9 @@ BrainWaves' module system (phase 6) runs the D&D module as a first-party module,
 
 ### Limits and next steps
 
-- **Subclasses** aren't chosen in the wizard yet. Type one into the sheet; its features aren't
-  listed.
-- **Racial "choose" bonuses** (e.g. a half-elf's two +1s) and **2024 background bonuses** are
-  left to the player: set the scores by hand.
+- **The character builder** covers what a level-1 character chooses. Starting above 1st level
+  means creating at 1st and using **Level up**. Choices that only change the text (a trinket, a
+  personality trait) are left to the backstory.
 - **5etools `_mod` edits** (used by some variant monsters and items) aren't applied. The copy's
   own fields win.
 - **Multiclassing** isn't modelled.

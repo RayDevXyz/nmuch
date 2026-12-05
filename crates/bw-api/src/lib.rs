@@ -18,6 +18,7 @@ pub mod fivee;
 pub mod gemini;
 mod modules_api;
 pub mod nimbus;
+pub mod pages;
 pub mod sync;
 pub mod table;
 pub mod watch;
@@ -235,6 +236,7 @@ pub fn dispatch_unlocked(core: &std::sync::Arc<std::sync::Mutex<Core>>, command:
     fivee::dispatch_unlocked(core, command, args)
         .or_else(|| gemini::dispatch_unlocked(core, command, args))
         .or_else(|| burrow::dispatch_unlocked(core, command, args))
+        .or_else(|| pages::dispatch_unlocked(core, command, args))
         .or_else(|| sync::dispatch_unlocked(core, command, args))
         .or_else(|| table::dispatch_unlocked(command, args))
 }

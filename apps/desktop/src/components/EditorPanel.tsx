@@ -20,6 +20,8 @@ import { campaigns } from '../dnd/hub'
 import { openPublish } from '../dnd/PublishDialog'
 import { PanelRight, ScrollText, Tv } from 'lucide-react'
 import { openScreen } from '../screen/ScreenDialog'
+import { openShare } from '../share/ShareDialog'
+import { Globe } from 'lucide-react'
 
 function Tab({ id }: { id: string }) {
   const page = useApp((s) => s.pages[id])
@@ -185,6 +187,9 @@ export function EditorPanel() {
               <IconButton label={page.favorite ? 'Remove from favorites' : 'Add to favorites'} active={page.favorite} onClick={() => toggleFavorite(page.id)}>
                 <Star className={page.favorite ? 'star-on' : ''} />
               </IconButton>
+              <IconButton label="Share… (a link on your pages server)" onClick={() => openShare(page.id)}>
+                <Globe />
+              </IconButton>
               <IconButton
                 label="Copy as Markdown"
                 onClick={async () => {
@@ -246,6 +251,7 @@ export function EditorPanel() {
                     },
                   ]),
               { label: 'Page theme…', icon: <Palette size={14} />, onSelect: () => setTimeout(openPageThemeMenu) },
+              { label: 'Share…', icon: <Globe size={14} />, onSelect: () => openShare(page.id) },
               { label: 'Save to Burrow…', icon: <BookmarkCheck size={14} />, onSelect: () => openSaveToBurrow(page.id) },
               ...(campaigns().length ? [{ label: 'Publish to table…', icon: <ScrollText size={14} />, onSelect: () => openPublish(page.id) }] : []),
               ...(campaigns().length && page.kind !== 'database'

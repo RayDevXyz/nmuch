@@ -146,6 +146,9 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l)
 }
 
+/** Called after every change to the app's state (outside React). */
+export const subscribeApp = subscribe
+
 /** Selector must return a stable reference (a state field or a primitive). */
 export function useApp<T>(selector: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state))

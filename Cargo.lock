@@ -475,6 +475,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bw-pages"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "axum",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "bw-server"
 version = "0.1.0"
 dependencies = [

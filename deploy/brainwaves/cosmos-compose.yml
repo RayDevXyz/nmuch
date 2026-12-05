@@ -1,13 +1,14 @@
-# BrainWaves (and its battle map table) for Cosmos Cloud, or any server that pulls prebuilt
-# images. GitHub Actions builds them from this repository: ghcr.io/raydevxyz/nmuch and
-# ghcr.io/raydevxyz/nmuch-table.
+# BrainWaves (with its battle map table and its pages server) for Cosmos Cloud, or any server
+# that pulls prebuilt images. GitHub Actions builds them from this repository:
+# ghcr.io/raydevxyz/nmuch, ghcr.io/raydevxyz/nmuch-table and ghcr.io/raydevxyz/nmuch-pages.
 #
 # In Cosmos: ServApps → import a compose file → paste this → install. Then create URLs:
 #   notes.example.com  → http://brainwaves:8080
 #   table.example.com  → http://brainwaves-table:8090   (only if you use the D&D table)
+#   pages.example.com  → http://brainwaves-pages:8095   (only if you share pages)
 # No ports are published: Cosmos's reverse proxy reaches the containers directly.
-# Turn OFF Cosmos's own "Authentication required" for both URLs: BrainWaves has its own login,
-# and players must reach the table without one.
+# Turn OFF Cosmos's own "Authentication required" for these URLs: BrainWaves has its own login,
+# players must reach the table without one, and shared pages are for anyone with the link.
 
 services:
   brainwaves:
@@ -28,6 +29,16 @@ services:
     environment:
       BW_TABLE_DM_KEY: ""       # set a long random key; you'll enter it in BrainWaves
 
+  brainwaves-pages:
+    image: ghcr.io/raydevxyz/nmuch-pages:latest
+    container_name: brainwaves-pages
+    restart: unless-stopped
+    volumes:
+      - brainwaves-pages-data:/data
+    environment:
+      BW_PAGES_KEY: ""          # set a long random key; you'll enter it in BrainWaves (Share)
+
 volumes:
   brainwaves-data:
   brainwaves-table-data:
+  brainwaves-pages-data:

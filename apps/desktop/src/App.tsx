@@ -18,6 +18,7 @@ import { WidgetsDialog } from './widgets/WidgetsDialog'
 import { ModulesDialog } from './modules/ModulesDialog'
 import { ParaDialogs } from './para/ParaDialogs'
 import { PublishHost } from './dnd/PublishDialog'
+import { ShareHost } from './share/ShareDialog'
 import { ScreenHost } from './screen/ScreenDialog'
 import { AdventureHost } from './dnd/AdventureDialog'
 import { CompendiumHost, openCompendium } from './dnd/Compendium'
@@ -212,6 +213,7 @@ export default function App() {
       <TemplateDialog />
       <ParaDialogs />
       <PublishHost />
+      <ShareHost />
       <UpdateBanner />
       <ScreenHost />
       <AdventureHost />

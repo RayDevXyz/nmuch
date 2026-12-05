@@ -1,0 +1,21 @@
+# The BrainWaves pages server on your own server: pages you share from BrainWaves.
+#   cd deploy/pages && docker compose up -d --build
+# Shared pages are at http://<your-server>:8095/s/<name>; put it behind HTTPS (a reverse proxy).
+services:
+  pages:
+    build:
+      context: ../..
+      dockerfile: deploy/pages/Dockerfile
+    image: brainwaves-pages
+    restart: unless-stopped
+    ports:
+      - "8095:8095"
+    environment:
+      # The key BrainWaves publishes with. Set your own (8+ characters) in a .env file next to
+      # this one: BW_PAGES_KEY=... If empty, one is generated and shown in the logs.
+      BW_PAGES_KEY: ${BW_PAGES_KEY:-}
+    volumes:
+      - pages-data:/data
+
+volumes:
+  pages-data:

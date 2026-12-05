@@ -236,8 +236,8 @@ or a barbarian's or monk's unarmored defense), saves, skills and expertise, tool
 feats, resistances, the starting gear (armor and weapons equipped) and coins, and the spells you
 chose, prepared.
 
-Players on the table site still build characters with the simpler form; the rules behind this
-builder (`creation.ts`) are kept apart from its screens so the table site can use them too.
+Players build with the same builder on the table site, and you approve what they send: see
+[the table](table.md#4-players-build-their-characters).
 
 The character gets a page with the **sheet** at the top, and room for backstory and notes below
 it.
@@ -354,7 +354,9 @@ BrainWaves' module system (phase 6) runs the D&D module as a first-party module,
 | `Statblock.tsx` | The parchment cards |
 | `Compendium.tsx` | The compendium window |
 | `rules.ts` | 5e rules: proficiency, saves, skills, spell slot tables, level-up |
-| `CharacterSheet.tsx`, `CharacterWizard.tsx` | The sheet and the creation wizard |
+| `CharacterSheet.tsx`, `CharacterWizard.tsx` | The sheet and the creation wizard's screens (`builder.css`, colors in `palette.css`) |
+| `creation.ts`, `creationLibrary.ts`, `creationData.ts` | The builder's rules; loading them from 5etools, and the pack sent to the table site |
+| `CharacterWizardHost.tsx`, `tableBuilder.tsx` | The wizard in BrainWaves, and on the table site (`pnpm build:table` writes `apps/table/builder.js` and `builder.css`; commit them) |
 | `Campaign.tsx` | The campaign overview |
 | `theme.css` | The look: Cinzel and EB Garamond fonts (installed with the app), parchment, gold trim |
 

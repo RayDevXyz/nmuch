@@ -31,6 +31,9 @@
   let party = []
   let subs = []
   let levelups = []
+  /** When the DM's BrainWaves last sent the character builder's data (0: never: the simple form). */
+  let creationAt = 0
+  let roomCode = ''
 
   const table = () => window.bwTable
 
@@ -42,6 +45,11 @@
       party = m.party || []
       subs = m.submissions || []
       levelups = m.levelups || []
+      creationAt = Number(m.creation) || 0
+      roomCode = m.room?.code || ''
+    } else if (m.t === 'creation') {
+      creationAt = Number(m.at) || 0
+      return
     } else if (m.t === 'levelups') {
       for (const l of levelups) {
         const now = (m.levelups || []).find((x) => x.id === l.id)
@@ -540,8 +548,36 @@
 
   // ---------- building a character
 
+  // The builder (the same six steps as BrainWaves' "New character"), loaded the first time it's
+  // needed. Without the DM's builder data (an older BrainWaves), the simple form below.
+  let builder = null
+  function loadBuilder() {
+    if (!builder)
+      builder = new Promise((resolve, reject) => {
+        const css = document.createElement('link')
+        css.rel = 'stylesheet'
+        css.href = '/assets/builder.css'
+        document.head.appendChild(css)
+        const js = document.createElement('script')
+        js.src = '/assets/builder.js'
+        js.onload = () => (window.bwBuilder ? resolve(window.bwBuilder) : reject(new Error('no builder')))
+        js.onerror = () => reject(new Error('could not load the builder'))
+        document.head.appendChild(js)
+      }).catch((e) => ((builder = null), Promise.reject(e)))
+    return builder
+  }
+
   function openWizard(sub) {
     if (!rules) return
+    // A character first built with the simple form is changed with it too.
+    if (creationAt && roomCode && (!sub || sub.character?.selection))
+      return void loadBuilder()
+        .then((b) => b.open({ room: roomCode, at: creationAt, rules, sub: sub || null, send: (m) => table().send(m), toast: (m) => table().toast(m) }))
+        .catch(() => openForm(sub))
+    openForm(sub)
+  }
+
+  function openForm(sub) {
     const prev = sub?.character || {}
     const methods = rules.method && rules.method !== 'any' ? [rules.method] : ['standard', 'pointbuy', 'manual']
     const d = {

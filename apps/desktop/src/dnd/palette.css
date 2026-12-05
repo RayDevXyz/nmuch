@@ -1,0 +1,25 @@
+/* The D&D colors and fonts (shared by BrainWaves and the table site's character builder). */
+.dnd-theme {
+  --dnd-bg: #14110d;
+  --dnd-bg-2: #1c1813;
+  --dnd-panel: #221d17;
+  --dnd-panel-2: #2b241c;
+  --dnd-line: #4a3e2d;
+  --dnd-line-soft: rgba(201, 164, 92, 0.18);
+  --dnd-gold: #c9a45c;
+  --dnd-gold-bright: #e3c27a;
+  --dnd-gold-soft: rgba(201, 164, 92, 0.14);
+  --dnd-text: #e9dec6;
+  --dnd-muted: #b3a385;
+  --dnd-faint: #85765c;
+  --dnd-parchment: #e7d8b8;
+  --dnd-parchment-2: #d9c6a0;
+  --dnd-ink: #2b2016;
+  --dnd-ink-soft: #5c4a35;
+  --dnd-red: #8f3a26;
+  --dnd-red-bright: #c0573a;
+  --dnd-green: #7f9a5c;
+  --dnd-blue: #6d8fae;
+  --dnd-title: 'Cinzel', 'Trajan Pro', Georgia, serif;
+  --dnd-body: 'EB Garamond', Garamond, Georgia, serif;
+}

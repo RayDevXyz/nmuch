@@ -15,7 +15,7 @@ import { createScene, listScenes, liveFor } from './live'
 import { LevelUpsSection, LiveSection, PlayersSection, RulesSection, SubmissionsSection } from './TablePanel'
 import { HubSection } from './HubSection'
 import { addBeats, dndCampaign, dndWorkspace, TEMPLATES, type Campaign, type Workspace } from './api'
-import { openCharacterWizard } from './CharacterWizard'
+import { openCharacterWizard } from './CharacterWizardHost'
 import { openCompendium } from './Compendium'
 import { openAzgaarImport } from './AzgaarImport'
 

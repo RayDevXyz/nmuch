@@ -89,6 +89,58 @@ export interface Selection {
   level1: LevelOptions | null
 }
 
+/** A selection as it travels (from the table site to the DM): entries by name and source. */
+export interface SentSelection {
+  name: string
+  alignment: string
+  background: { name: string; source: string } | null
+  cls: { name: string; source: string } | null
+  race: { name: string; source: string } | null
+  method: Method
+  base: Record<Ability, number>
+  rolled: number[] | null
+  answers: Answers
+}
+
+const refOf = (e: Entry | null) => (e ? { name: e.name, source: e.source } : null)
+export const toSent = (sel: Selection): SentSelection => ({
+  name: sel.name,
+  alignment: sel.alignment,
+  background: refOf(sel.background),
+  cls: refOf(sel.cls),
+  race: refOf(sel.race),
+  method: sel.method,
+  base: sel.base,
+  rolled: sel.rolled,
+  answers: sel.answers,
+})
+
+/** A sent selection with its entries found again (null where the list doesn't have one). */
+export function fromSent(s: SentSelection, lists: { backgrounds: Entry[]; classes: Entry[]; races: Entry[] }, level1: LevelOptions | null = null, player = ''): Selection {
+  const get = (l: Entry[], r: { name: string; source: string } | null) => (r ? (l.find((e) => e.name === r.name && e.source === r.source) ?? null) : null)
+  const base = Object.fromEntries(ABILITIES.map((a) => [a, Math.max(1, Math.min(30, Number(s.base?.[a]) || 10))])) as Record<Ability, number>
+  const answers: Answers = {}
+  for (const [k, v] of Object.entries(s.answers ?? {})) if (Array.isArray(v)) answers[String(k).slice(0, 200)] = v.slice(0, 40).map((x) => String(x).slice(0, 4000))
+  return {
+    name: String(s.name ?? ''),
+    player,
+    alignment: String(s.alignment ?? ''),
+    background: get(lists.backgrounds, s.background),
+    cls: get(lists.classes, s.cls),
+    race: get(lists.races, s.race),
+    method: (['standard', 'pointbuy', 'roll', 'custom'] as Method[]).includes(s.method) ? s.method : 'custom',
+    base,
+    rolled: Array.isArray(s.rolled) ? s.rolled.slice(0, 6).map(Number) : null,
+    answers,
+    level1,
+  }
+}
+
+/** A "level 0" character of a class: what its 1st level asks for comes from the level-up rules. */
+export function level0Sheet(e: Entry): Sheet {
+  return { ...emptySheet(), level: 0, class: e.name, classSource: e.source, ...(e.raw.spellcastingAbility ? { casting: { ability: e.raw.spellcastingAbility as Ability, progression: e.raw.casterProgression ?? 'full' } } : {}) }
+}
+
 // ---------------------------------------------------------------- small helpers
 
 const title = (s: string) => s.replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(Of|The|And|In|With)\b/g, (m) => m.toLowerCase()).replace(/^./, (m) => m.toUpperCase())

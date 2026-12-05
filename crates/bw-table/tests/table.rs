@@ -580,3 +580,32 @@ async fn players_take_loot_they_can_see_for_their_own_character() {
     send(&mut p, json!({ "t": "takeLoot", "loot": "chest", "character": "char-1", "items": null, "coins": true })).await;
     assert!(next(&mut p, "error").await.unwrap()["message"].as_str().unwrap().contains("DM"));
 }
+
+#[tokio::test]
+async fn the_dm_sends_the_character_builders_data() {
+    let data = temp();
+    let (addr, state) = start(&data).await;
+    let code = room(&addr).await;
+    let mut p = join(&addr, &code, "name=Mira&pid=AbCdEfGhIjKlMnOpQr12").await;
+    let w = next(&mut p, "welcome").await.unwrap();
+    assert_eq!(w["creation"], 0, "nothing sent yet");
+    assert_eq!(http(&addr, "GET", &format!("/api/rooms/{code}/creation"), None, "").await.0, 404);
+
+    let pack = json!({ "classes": [{ "name": "Bard", "source": "XPHB" }], "level1": {} }).to_string();
+    assert_eq!(http(&addr, "PUT", &format!("/api/rooms/{code}/creation"), None, &pack).await.0, 401);
+    assert_eq!(http(&addr, "PUT", &format!("/api/rooms/{code}/creation"), Some(KEY), "[]").await.0, 400);
+    assert_eq!(http(&addr, "PUT", &format!("/api/rooms/{code}/creation"), Some(KEY), &pack).await.0, 200);
+    let note = next(&mut p, "creation").await.unwrap();
+    assert!(note["at"].as_u64().unwrap() > 0);
+    let (c, body) = http(&addr, "GET", &format!("/api/rooms/{code}/creation?v=1"), None, "").await;
+    assert_eq!(c, 200);
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["classes"][0]["name"], "Bard");
+
+    // Kept over a restart, and players hear when it was sent.
+    state.save();
+    let (addr2, _) = start(&data).await;
+    let mut p2 = join(&addr2, &code, "name=Mira&pid=AbCdEfGhIjKlMnOpQr12").await;
+    assert_eq!(next(&mut p2, "welcome").await.unwrap()["creation"], note["at"]);
+    assert_eq!(http(&addr2, "GET", &format!("/api/rooms/{code}/creation"), None, "").await.0, 200);
+    std::fs::remove_dir_all(&data).ok();
+}

@@ -7,6 +7,7 @@
     "dev": "vite",
     "core": "cargo run -p bw-devserver -- ../../brainwaves-dev.db",
     "build": "vite build",
+    "build:table": "vite build --config vite.table.config.ts",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "tauri": "tauri"

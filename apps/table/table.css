@@ -669,3 +669,6 @@ body.dark .hub-read .hub-back { background: #221c16 !important; color: var(--rub
 .loot-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(90, 60, 25, .25); }
 .loot-list small { color: var(--ink-faint); }
 .loot-list button:disabled { opacity: .5; }
+
+/* "New character" above your sheet (the list with "Create a character" is hidden behind it on a phone). */
+.ddb-actions { display: flex; justify-content: flex-end; margin-bottom: 10px; }

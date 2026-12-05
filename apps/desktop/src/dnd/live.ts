@@ -160,9 +160,11 @@ export interface LiveState {
   levelups: LevelUpRequest[]
   /** The battle map players see (null: none). */
   showing: string | null
+  /** Whether the table site's character builder has its options (sent over HTTP when going live). */
+  builder: { status: 'off' | 'sending' | 'ready' | 'error'; error?: string }
 }
 
-const idle = (): LiveState => ({ status: 'off', players: [], pings: [], drawings: [], requests: [], rolls: [], submissions: [], levelups: [], showing: null })
+const idle = (): LiveState => ({ status: 'off', players: [], pings: [], drawings: [], requests: [], rolls: [], submissions: [], levelups: [], showing: null, builder: { status: 'off' } })
 
 /** A player's choices for their character's next level (see levelOptions.ts). */
 export interface LevelUpRequest {
@@ -654,12 +656,19 @@ export class Live {
     const { rules } = await getCampaignTable(this.campaignId)
     const { ruleOptions } = await import('./tableCharacters')
     this.send({ t: 'rules', rules: { ...rules, ...(await ruleOptions(rules)) } })
-    // The builder's data goes over HTTP (it's large); players use the simple form until it's there.
+    // The builder's data goes over HTTP (it's large); players use the short form until it's there.
     const room = this.state.room
-    if (room)
-      void import('./hub')
-        .then(({ publishCreationPack }) => publishCreationPack(room, rules))
-        .catch((e) => console.warn('Could not send the character builder its data:', e))
+    if (!room) return
+    this.set({ builder: { status: 'sending' } })
+    try {
+      const { publishCreationPack } = await import('./hub')
+      await publishCreationPack(room, rules)
+      this.set({ builder: { status: 'ready' } })
+    } catch (e) {
+      const error = String(e).replace(/^Error:\s*/, '')
+      console.warn('Could not send the character builder its options:', error)
+      this.set({ builder: { status: 'error', error } })
+    }
   }
 
   /** Send the party's sheets (only when they changed). */

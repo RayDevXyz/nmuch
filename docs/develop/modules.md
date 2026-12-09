@@ -124,15 +124,34 @@ const db = await bw.db.create({ title: 'Movies', icon: '🎞️' })   // under b
 await bw.db.setProperty(db, { id: 'year', name: 'Year', type: 'number' })
 const row = await bw.db.createRow(db, 'Alien', { year: 1979 })
 await bw.db.setValue(row, 'year', 1979)
+await bw.db.setValue(row, 'title', 'Alien (1979)')                 // the title column is 'title'
+await bw.db.deleteRow(row)                 // moves it to the trash; the user can restore it
+const { id } = await bw.db.createRelation(db, { name: 'Genre', targetDatabase: genres, twoWay: true, reverseName: 'Movies' })
+await bw.db.setValue(row, id, [genreRowId])                       // a relation holds row ids
 const r = await bw.db.query(db, { filters: [], sorts: [{ property: 'year', desc: true }] })
 const stop = bw.db.subscribe(db, view, (r, error) => render(r))   // live, like widgets
 ```
+
+A relation needs both databases to be the module's own (with `db.own`). A one-way relation only
+needs to read the other database.
 
 Query results have the same shape as the app's database views:
 - `properties`
 - `rows` (`{ id, title, values }`)
 - `related`
 - `total`
+
+### Saving a file
+
+```js
+await bw.saveFile('Report.xlsx', arrayBuffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+await bw.saveFile('rows.csv', 'a,b\n1,2', 'text/csv')    // text, bytes or a Blob, up to 64 MB
+```
+
+The sandbox can't download anything itself, so the app does it. The desktop app shows the system's
+save dialog; in a browser it's a download. It resolves to the name it was saved as, or `null` if
+the user cancelled. Nothing on disk is read, and no capability is needed: the user chooses where
+it goes.
 
 ### Props and pages
 
@@ -144,7 +163,24 @@ bw.openPage(id)                  // navigate the app to a page
 
 ---
 
-## 4. Installing and using
+## 4. Living in the sandbox
+
+- **No network.** Bundle what you use. A module may be up to **4 MB**, so a library (a PDF
+  reader, a spreadsheet writer) fits. Large libraries load faster as
+  `<script type="text/plain" data-lib="…">`, copied into a real `<script>` the first time they
+  are needed. Spend Grip does this with pdf.js and ExcelJS.
+- **No Web Workers.** Run worker code on the page itself. pdf.js, for example, uses its worker on
+  the main thread when `pdf.worker.js` is loaded first, because it defines `pdfjsWorker`.
+- **No form submission.** `<form>` submit events never fire in the sandbox. Use click handlers,
+  and Enter in an input.
+- **The frame is as tall as its content** (up to 40 000 px). A centered modal `<dialog>` could
+  open out of sight. Place dialogs and toasts near where the user clicked, as Spend Grip does.
+- **File inputs work.** `<input type="file">` and dropped files can be read with `file.text()` or
+  `file.arrayBuffer()`, without any `fs` capability: the user picked the file.
+- **Theme:** the app's colors arrive as CSS variables (`--bw-fg`, `--bw-panel`, `--bw-line`,
+  `--bw-accent`, …), and again whenever the theme changes.
+
+## 5. Installing and using
 
 1. **Settings (⚙) → Modules… → Install from file…** The module shows **Needs approval** and
    lists what it asks for.
@@ -154,9 +190,19 @@ bw.openPage(id)                  // navigate the app to a page
 
 ---
 
-## 5. First-party modules
+## 6. First-party modules
 
-Modules that ship with the app, like **Courses** and **PARA**, are Rust in `bw-core` (see `course.rs`, `para.rs`).
+Modules that ship with the app come in two kinds:
+- **Written in Rust**, like **Courses** and **PARA**, in `bw-core` (see `course.rs`, `para.rs`).
+- **Sandboxed HTML**, like **Spend Grip**, in `apps/desktop/src/modules/builtin/`. They're the
+  same kind of file as a module you install, with the same API and checks.
+  - `modules/builtin.ts` installs them at start, again when their `version` changes, and
+    approves them with the app.
+  - `<!--bw:lib name-->` in the file marks where a library from npm goes in (`pdfjs`,
+    `pdfjs-worker`, `exceljs`).
+  - Like other built-ins, they can't be uninstalled.
+
+For both kinds:
 - **The same checks apply.** The Course module creates its databases through
   `module_create_database`, reads folders through `fs_list`, and opens files through
   `fs_open_check`.

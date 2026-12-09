@@ -57,6 +57,65 @@ async fn pick_folder(app: tauri::AppHandle, title: Option<String>) -> Option<Str
         .flatten()
 }
 
+/// Save bytes the app made (a module's export) where the user chooses: the system's save
+/// dialog, then a plain write. The body is the file; the suggested name comes in `x-name`,
+/// percent-encoded. Returns the path, or None when cancelled.
+#[tauri::command]
+async fn save_file(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("expected the file's bytes".into());
+    };
+    let data = data.clone();
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .map(percent_decode)
+        .unwrap_or_else(|| "export".into());
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog().file().set_file_name(name).save_file(move |f| {
+        let _ = tx.send(f.and_then(|p| p.into_path().ok()));
+    });
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = rx.recv().ok().flatten() else {
+            return Ok(None);
+        };
+        std::fs::write(&path, &data)
+            .map_err(|e| format!("could not save {}: {e}", path.display()))?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+        match (
+            b[i],
+            b.get(i + 1).copied().and_then(hex),
+            b.get(i + 2).copied().and_then(hex),
+        ) {
+            (b'%', Some(h), Some(l)) => {
+                out.push(h << 4 | l);
+                i += 3;
+            }
+            (c, _, _) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Builds made before the rename stored `brainwaves.db` in the old folder. Move it (and its
 /// WAL files) to the new folder once, if the new folder has no workspace yet.
 fn adopt_early_workspace(old_dir: &Path, new_dir: &Path) {
@@ -99,7 +158,13 @@ pub fn run() {
             let (changed, local_changes) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
                 for event in events {
-                    let local = !matches!(event, bw_api::Event::PageChanged { origin: bw_core::Origin::Remote, .. });
+                    let local = !matches!(
+                        event,
+                        bw_api::Event::PageChanged {
+                            origin: bw_core::Origin::Remote,
+                            ..
+                        }
+                    );
                     if local {
                         let _ = changed.send(());
                     }
@@ -112,7 +177,7 @@ pub fn run() {
             app.manage(CoreState(core, ctx));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core_call, pick_folder])
+        .invoke_handler(tauri::generate_handler![core_call, pick_folder, save_file])
         .run(tauri::generate_context!())
         .expect("error while running BrainWaves");
 }

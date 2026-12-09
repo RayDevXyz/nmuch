@@ -22,6 +22,8 @@ export interface ModuleInfo {
   /** Capabilities waiting for approval, described for people. */
   pending: string[]
   folders: string[]
+  /** Runs HTML in a sandbox (not a built-in written in Rust). */
+  sandboxed: boolean
   code?: string
 }
 
@@ -47,7 +49,7 @@ const call = <T>(command: string, args: Record<string, unknown> = {}) => coreCli
 
 export const listModules = () => call<ModuleInfo[]>('listModules')
 export const moduleInfo = (id: string) => call<ModuleInfo>('moduleInfo', { id })
-export const installModule = (manifest: ModuleManifest, code: string) => call<ModuleInfo>('installModule', { manifest, code })
+export const installModule = (manifest: ModuleManifest, code: string, builtin = false) => call<ModuleInfo>('installModule', { manifest, code, builtin })
 export const removeModule = (id: string) => call<void>('removeModule', { id })
 export const approveModule = (id: string) => call<void>('approveModule', { id })
 export const revokeModule = (id: string) => call<void>('revokeModule', { id })

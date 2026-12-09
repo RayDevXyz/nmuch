@@ -20,6 +20,10 @@ struct Install {
     manifest: ModuleManifest,
     #[serde(default)]
     code: String,
+    /// Ships with the app (approved with it, can't be uninstalled). The app's own code says so;
+    /// "Install from file" never does.
+    #[serde(default)]
+    builtin: bool,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +65,7 @@ struct Op {
     props: BTreeMap<String, Value>,
     property: Option<Property>,
     view: Option<View>,
+    relation: Option<bw_core::database::NewRelation>,
 }
 
 #[derive(Deserialize)]
@@ -123,8 +128,12 @@ pub(crate) fn dispatch(
             ok(core.module_info(&id).map_err(e)?)
         }
         "installModule" => {
-            let Install { manifest, code } = args(a)?;
-            core.install_module(&manifest, &code, false).map_err(e)?;
+            let Install {
+                manifest,
+                code,
+                builtin,
+            } = args(a)?;
+            core.install_module(&manifest, &code, builtin).map_err(e)?;
             ok(core.module_info(&manifest.id).map_err(e)?)
         }
         "removeModule" => {
@@ -401,6 +410,14 @@ pub(crate) fn dispatch(
                 "db.setValue" => ok(core
                     .module_set_value(m, &o.row_id, &o.property_id, o.value)
                     .map_err(e)?),
+                "db.createRelation" => {
+                    let r = o.relation.ok_or("relation is required")?;
+                    let (id, reverse) = core
+                        .module_create_relation(m, &o.database_id, &r)
+                        .map_err(e)?;
+                    ok(json!({ "id": id, "reverseId": reverse }))
+                }
+                "db.deleteRow" => ok(core.module_trash_row(m, &o.row_id).map_err(e)?),
                 "props.get" => ok(core.module_props(m, &o.page_id).map_err(e)?),
                 "props.set" => ok(core.module_set_props(m, &o.page_id, &o.props).map_err(e)?),
                 other => Err(format!("unknown module call {other}")),

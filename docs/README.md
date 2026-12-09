@@ -25,6 +25,7 @@
 - [Gemini](guide/gemini.md): build your D&D world with Google Gemini: NPCs, places, sessions, maps, or paste from the Gemini app
 - [Battle maps](guide/battlemap.md): draw, light and generate maps: rooms, walls, doors, props, line of sight
 - [The table](guide/table.md): battle maps your players join from their own devices
+- [Spend Grip](guide/spend-grip.md): your bank statements sorted into channels, with budgets, spending limits and savings targets
 
 **Running it**
 - [Hosting](guide/hosting.md): BrainWaves on your own server (Docker, Cosmos Cloud) with your own login

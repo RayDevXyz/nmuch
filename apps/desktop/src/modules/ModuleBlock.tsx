@@ -1,10 +1,11 @@
 import type { WidgetBlockProps } from '@brainwaves/editor'
 import { Puzzle, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { isTauri } from '../lib/core/client'
 import { flushAll } from '../lib/core/page-sync'
 import { coreClient } from '../lib/storage'
 import { openPage } from '../state/actions'
-import { getState, useApp } from '../state/store'
+import { getState, toast, useApp } from '../state/store'
 import { buildSrcdoc, themeVars } from '../widgets/runtime'
 import { approveModule, chooseFolderFor, describeCapability, moduleCall, moduleInfo, refreshModules, type ModuleInfo } from './api'
 
@@ -41,7 +42,10 @@ const CLIENT = `(() => {
       },
       createRow: (databaseId, title, values) => call('db.createRow', { databaseId, title, values: values || {} }),
       setValue: (rowId, propertyId, value) => call('db.setValue', { rowId, propertyId, value }),
+      deleteRow: (rowId) => call('db.deleteRow', { rowId }),
+      createRelation: (databaseId, relation) => call('db.createRelation', { databaseId, relation }),
     },
+    saveFile: (name, data, type) => call('saveFile', { name, data, type }),
     props: {
       get: (pageId) => call('props.get', { pageId }),
       set: (props, pageId) => call('props.set', { props, pageId }),
@@ -160,7 +164,7 @@ function ModuleSandbox({ info, pageId, settings, editable, onSettings }: WidgetB
         (e) => subs.has(sub) && send({ event: 'data', sub, result: null, error: message(e) }),
       )
     }
-    const writes = new Set(['db.create', 'db.setProperty', 'db.createRow', 'db.setValue', 'props.set', 'fs.pickFolder', 'setSettings'])
+    const writes = new Set(['db.create', 'db.setProperty', 'db.createRow', 'db.setValue', 'db.deleteRow', 'db.createRelation', 'props.set', 'fs.pickFolder', 'setSettings'])
 
     const handle = async (m: Msg): Promise<unknown> => {
       const a = m.args ?? {}
@@ -174,6 +178,8 @@ function ModuleSandbox({ info, pageId, settings, editable, onSettings }: WidgetB
         case 'props.set':
           await flushAll()
           return moduleCall(id, m.op, { ...a, pageId: a.pageId || pageId })
+        case 'saveFile':
+          return saveFile(info.manifest.name, a)
         case 'setSettings': {
           const next = a.settings
           if (!next || typeof next !== 'object' || Array.isArray(next)) throw new Error('settings must be an object')
@@ -188,6 +194,8 @@ function ModuleSandbox({ info, pageId, settings, editable, onSettings }: WidgetB
         case 'db.query':
         case 'db.createRow':
         case 'db.setValue':
+        case 'db.deleteRow':
+        case 'db.createRelation':
           return moduleCall(id, m.op, a)
       }
       throw new Error(`unknown call ${m.op}`)
@@ -212,7 +220,7 @@ function ModuleSandbox({ info, pageId, settings, editable, onSettings }: WidgetB
           return
         case 'resize': {
           const h = Number(m.args?.height)
-          if (Number.isFinite(h)) setHeight(Math.max(32, Math.min(2400, Math.ceil(h))))
+          if (Number.isFinite(h)) setHeight(Math.max(32, Math.min(40000, Math.ceil(h))))
           return
         }
         case 'db.subscribe':
@@ -254,6 +262,32 @@ function ModuleSandbox({ info, pageId, settings, editable, onSettings }: WidgetB
   }, [id, info.manifest.name, info.manifest.namespace, pageId])
 
   return <iframe ref={frame} className="widget-iframe" title={info.manifest.name} sandbox="allow-scripts" srcDoc={srcdoc} style={{ height }} />
+}
+
+/**
+ * A file the module made (an export), which the sandbox can't save itself. The desktop app
+ * asks where with the system's save dialog; in a browser it becomes a download. Returns the
+ * name it was saved as, or null when the user cancelled.
+ */
+async function saveFile(moduleName: string, a: Record<string, unknown>): Promise<string | null> {
+  const name = String(a.name || 'export').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 120) || 'export'
+  const data = a.data
+  if (!(typeof data === 'string' || data instanceof ArrayBuffer || ArrayBuffer.isView(data) || data instanceof Blob)) throw new Error('data must be text, bytes or a Blob')
+  if ((data instanceof Blob ? data.size : typeof data === 'string' ? data.length : data.byteLength) > 64 << 20) throw new Error('files over 64 MB are not saved')
+  const blob = new Blob([data as BlobPart], { type: typeof a.type === 'string' ? a.type : 'application/octet-stream' })
+  if (isTauri) {
+    const { invoke } = await import('@tauri-apps/api/core')
+    const path = await invoke<string | null>('save_file', new Uint8Array(await blob.arrayBuffer()), { headers: { 'x-name': encodeURIComponent(name) } })
+    if (path) toast(`${moduleName} saved ${path}`)
+    return path ? name : null
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+  toast(`${moduleName} saved ${name}`)
+  return name
 }
 
 /** A page the module just made reaches the app's page list a moment later: wait for it. */

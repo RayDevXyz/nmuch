@@ -210,6 +210,51 @@ fn modules_reach_their_own_databases_and_namespace() {
         json!("hacked")
     )));
 
+    // Deleting rows: its own go to the trash, others' are refused.
+    core.module_create_row("acme.media", &mine, "r9", "Gone", &BTreeMap::new())
+        .unwrap();
+    core.module_trash_row("acme.media", "r9").unwrap();
+    assert_eq!(
+        core.module_query("acme.media", &mine, None)
+            .unwrap()
+            .rows
+            .len(),
+        1
+    );
+    assert!(forbidden(core.module_trash_row("acme.media", "t1")));
+
+    // Relations: between its own databases, never into someone else's.
+    let tags = core
+        .module_create_database(
+            "acme.media",
+            "tags",
+            PageMeta {
+                title: "Tags".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let rel = |target: &str, two_way| bw_core::database::NewRelation {
+        name: "Tags".into(),
+        target_database: target.into(),
+        two_way,
+        reverse_name: None,
+    };
+    let (_, back) = core
+        .module_create_relation("acme.media", &mine, &rel(&tags, true))
+        .unwrap();
+    assert!(back.is_some());
+    assert!(forbidden(core.module_create_relation(
+        "acme.media",
+        &mine,
+        &rel(&theirs, false)
+    )));
+    assert!(forbidden(core.module_create_relation(
+        "acme.media",
+        &theirs,
+        &rel(&mine, false)
+    )));
+
     // Props: only its own namespace.
     core.module_set_props(
         "acme.media",

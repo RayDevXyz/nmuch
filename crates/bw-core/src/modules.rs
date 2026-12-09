@@ -107,7 +107,10 @@ pub struct ModuleInfo {
     pub pending: Vec<String>,
     /// Folders the user picked for it.
     pub folders: Vec<String>,
-    /// The module's code (third-party only). Omitted in listings.
+    /// It has HTML code that runs in a sandbox (third-party modules and built-ins like Spend
+    /// Grip), as opposed to a built-in written in Rust.
+    pub sandboxed: bool,
+    /// The module's code (sandboxed modules only). Omitted in listings.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub code: String,
 }
@@ -209,8 +212,9 @@ impl Core {
         builtin: bool,
     ) -> Result<()> {
         validate_manifest(manifest)?;
-        if code.len() > 2 * 1024 * 1024 {
-            return Err(Error::Invalid("module code is larger than 2 MB".into()));
+        // Room for a module that bundles its libraries (a PDF reader, a spreadsheet writer).
+        if code.len() > 4 * 1024 * 1024 {
+            return Err(Error::Invalid("module code is larger than 4 MB".into()));
         }
         let existing: Option<bool> = self
             .conn()
@@ -301,6 +305,7 @@ impl Core {
             manifest,
             builtin,
             installed_at,
+            sandboxed: !code.is_empty(),
             code,
         })
     }
@@ -622,6 +627,36 @@ impl Core {
             .ok_or_else(|| Error::Invalid(format!("{row_id} is not a database row")))?;
         self.require_db(module, &db, true)?;
         self.set_value(row_id, prop_id, value)
+    }
+
+    /// A relation column between databases. Two-way adds a column to the other database too,
+    /// so that one must be changeable; one-way only needs to read it.
+    pub fn module_create_relation(
+        &mut self,
+        module: &str,
+        database_id: &str,
+        rel: &crate::database::NewRelation,
+    ) -> Result<(String, Option<String>)> {
+        self.require_db(module, database_id, true)?;
+        self.require_db(module, &rel.target_database, rel.two_way)?;
+        self.create_relation(database_id, rel)
+    }
+
+    /// Move a row of a database the module may change to the trash (the user can restore it).
+    pub fn module_trash_row(&mut self, module: &str, row_id: &str) -> Result<()> {
+        let db = self
+            .snapshot(row_id)?
+            .meta
+            .database_id
+            .ok_or_else(|| Error::Invalid(format!("{row_id} is not a database row")))?;
+        self.require_db(module, &db, true)?;
+        self.update_page(
+            row_id,
+            &crate::schema::PageMetaPatch {
+                trashed_at: Some(Some(now_millis())),
+                ..Default::default()
+            },
+        )
     }
 
     /// Set props in the module's own namespace on a page (`course.path`, …).

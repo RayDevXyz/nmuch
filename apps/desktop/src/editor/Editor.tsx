@@ -365,7 +365,8 @@ export function Editor({ pageId, scrollRef }: { pageId: string; scrollRef: React
       // A getter: the slash menu reads it on every keystroke, so newly installed widgets show up.
       get slashExtras() {
         const modules = installedModules()
-          .filter((m) => !m.builtin)
+          // Built-ins written in Rust (Courses, PARA) have their own entries; built-in HTML ones don't.
+          .filter((m) => !m.builtin || m.sandboxed)
           .map((m) => ({
             id: `module:${m.manifest.id}`,
             label: m.manifest.name,
